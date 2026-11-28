@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getAutoPriceGames, getAutoPriceSettings, runAutoPricing } from '@/lib/autoPricing';
 import type { AmazonResult } from '@/lib/amazonPrice';
 
-// Usado pelo script do seu PC (scripts/atualizar-precos.mts), que roda de 2
-// em 2 horas pelo Agendador de Tarefas do Windows — a Amazon bloqueia
+// Usado pelo script do seu PC (scripts/atualizar-precos.mts), que roda toda
+// segunda pelo Agendador de Tarefas do Windows — a Amazon bloqueia
 // consultas vindas da Vercel, então a leitura dos preços em ienes é feita aí.
 //   GET  → lista de jogos com preço automático (id + link da Amazon)
 //   POST → recebe { rate, rateSource, readings: { [id]: { yen } | { error } } }

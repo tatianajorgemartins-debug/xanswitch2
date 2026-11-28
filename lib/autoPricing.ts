@@ -1,11 +1,14 @@
 // Preço automático pela Amazon Japão.
 //
-// A Amazon bloqueia consultas vindas dos servidores da Vercel (503/captcha),
-// então quem lê os preços é o script do seu PC (scripts/atualizar-precos.mjs,
-// agendado no Windows todo dia às 7h): ele pede a lista de jogos, lê cada
-// link na Amazon e manda as leituras + a cotação pra /api/cron/precos, que
-// chama runAutoPricing('pc', ...). O botão "Recalcular" do admin roda
-// runAutoPricing('manual') com o último preço em ienes salvo de cada jogo.
+// Duas rotinas:
+// - Câmbio, todo dia às 7h, no próprio site (cron /api/cron/cotacao →
+//   runAutoPricing('cron')): cotação nova × último preço em ienes salvo.
+// - Amazon, toda segunda, no seu PC (scripts/atualizar-precos.mts, Agendador
+//   do Windows): a Amazon bloqueia consultas vindas da Vercel (503/captcha),
+//   então o PC lê cada link e manda as leituras pra /api/cron/precos →
+//   runAutoPricing('pc'). Avisa no Telegram quando o preço em ienes muda
+//   (entrada ou fim de promoção).
+// O botão "Recalcular" do admin roda runAutoPricing('manual'), igual ao cron.
 //
 // Regra, jogo por jogo (só os não arquivados, com link da Amazon e com o
 // preço automático ligado):
@@ -59,6 +62,11 @@ export type AutoPriceItem = {
   error?: string;
   // Quando esse jogo foi conferido (os lotes do dia se juntam no relatório).
   at?: string;
+  // Preço em ienes da leitura anterior — pra avisar quando a Amazon entra ou
+  // sai de promoção.
+  prevYen?: number | null;
+  // O preço que a regra pede hoje (custo + margem, redondo, com teto da eShop).
+  target?: number;
 };
 
 export type AutoPriceRun = {
@@ -92,7 +100,7 @@ export async function getAutoPriceGames(): Promise<Row[]> {
 }
 
 export async function runAutoPricing(
-  trigger: 'pc' | 'manual',
+  trigger: 'pc' | 'manual' | 'cron',
   input: { readings?: Record<number, AmazonResult>; rate?: number; rateSource?: string } = {}
 ): Promise<AutoPriceRun> {
   const settings = await getAutoPriceSettings();
@@ -114,7 +122,7 @@ export async function runAutoPricing(
       : g.amazon_yen
         ? { yen: g.amazon_yen }
         : { error: 'Ainda sem leitura da Amazon' };
-    items.push({ ...(await priceOne(g, reading, rate, settings, fresh)), at: now });
+    items.push({ ...(await priceOne(g, reading, rate, settings, fresh)), at: now, prevYen: g.amazon_yen });
   }
 
   const run: AutoPriceRun = {
@@ -133,9 +141,14 @@ export async function runAutoPricing(
     revalidatePath('/admin');
     revalidateTag('games', { expire: 0 });
   }
-  // Telegram só quando algo subiu ou deu problema nesse lote (senão seriam
-  // várias mensagens por dia sem novidade).
-  if (trigger === 'pc' && items.some((i) => i.status !== 'ok')) {
+  // Telegram só quando tem novidade: na conferência da Amazon (PC), se algo
+  // subiu, deu problema ou o preço em ienes mudou; na conta diária do câmbio
+  // (cron), só se algo subiu.
+  const news =
+    trigger === 'pc'
+      ? items.some((i) => i.status !== 'ok' || yenChanged(i))
+      : trigger === 'cron' && items.some((i) => i.status === 'raised');
+  if (news) {
     await sendTelegramMessage(telegramSummary({ ...run, items })).catch((err) =>
       console.error('[autoPricing] Falha ao avisar no Telegram:', err)
     );
@@ -189,31 +202,49 @@ async function priceOne(
 
   if (target <= oldPrice) {
     if (fresh) await sql`UPDATE games SET amazon_yen = ${result.yen}, amazon_error = NULL, amazon_checked_at = NOW() WHERE id = ${g.id}`;
-    return { ...base, yen: result.yen, cost: roundedCost, status: 'ok', capped };
+    return { ...base, yen: result.yen, cost: roundedCost, status: 'ok', capped, target };
   }
   if (oldPrice > 0 && target > oldPrice * MAX_RAISE_FACTOR) {
     const msg = `Aumento grande demais (R$${oldPrice} → R$${target}); não apliquei. Confira o link.`;
     await sql`UPDATE games SET amazon_yen = ${result.yen}, amazon_error = ${msg}, amazon_checked_at = NOW() WHERE id = ${g.id}`;
-    return { ...base, yen: result.yen, cost: roundedCost, status: 'suspicious', capped, error: msg };
+    return { ...base, yen: result.yen, cost: roundedCost, status: 'suspicious', capped, error: msg, target };
   }
   await sql`
     UPDATE games SET price = ${target}, amazon_yen = ${result.yen}, amazon_error = NULL,
       amazon_checked_at = NOW(), updated_at = NOW()
     WHERE id = ${g.id}
   `;
-  return { ...base, newPrice: target, yen: result.yen, cost: roundedCost, status: 'raised', capped };
+  return { ...base, newPrice: target, yen: result.yen, cost: roundedCost, status: 'raised', capped, target };
 }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const yenChanged = (i: AutoPriceItem) => Boolean(i.yen && i.prevYen && i.yen !== i.prevYen);
+
 function telegramSummary(run: AutoPriceRun): string {
   const raised = run.items.filter((i) => i.status === 'raised');
-  const problems = run.items.filter((i) => i.status === 'error' || i.status === 'suspicious');
-  const capped = run.items.filter((i) => i.capped);
-  const lines = [
-    `💴 Preços pela Amazon JP — ¥1 = R$ ${run.rate.toFixed(5).replace('.', ',')}`,
-    `${run.items.length} jogos conferidos: ${raised.length} subiram, ${problems.length} com problema.`,
-  ];
+  const problems = run.trigger === 'pc' ? run.items.filter((i) => i.status === 'error' || i.status === 'suspicious') : [];
+  const capped = raised.filter((i) => i.capped);
+  const changed = run.items.filter(yenChanged);
+  const rate = `¥1 = R$ ${run.rate.toFixed(5).replace('.', ',')}`;
+  const lines =
+    run.trigger === 'cron'
+      ? [`💴 Cotação do iene de hoje: ${rate}`, `${raised.length} jogo(s) subiram pra manter a margem de R$${run.margin}.`]
+      : [
+          `💴 Conferência da Amazon JP — ${rate}`,
+          `${run.items.length} jogos conferidos: ${raised.length} subiram, ${changed.length} mudaram de preço na Amazon, ${problems.length} com problema.`,
+        ];
+  if (changed.length) {
+    lines.push('', '🏷️ Preço mudou na Amazon:');
+    for (const i of changed) {
+      const pct = Math.round(((i.yen! - i.prevYen!) / i.prevYen!) * 100);
+      const extra =
+        i.yen! < i.prevYen!
+          ? ` — promoção? Pela regra o mínimo agora é R$ ${brl(i.target ?? 0)} (no site: R$ ${brl(i.newPrice)}; o sistema não baixa sozinho)`
+          : ' — fim de promoção?';
+      lines.push(`• ${i.name}: ¥${i.prevYen} → ¥${i.yen} (${pct > 0 ? '+' : ''}${pct}%)${extra}`);
+    }
+  }
   if (raised.length) {
     lines.push('', '⬆️ Subiram:');
     for (const i of raised) lines.push(`• ${i.name}: R$ ${brl(i.oldPrice)} → R$ ${brl(i.newPrice)} (¥${i.yen})${i.capped ? ' [no teto da eShop]' : ''}`);

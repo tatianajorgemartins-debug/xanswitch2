@@ -1,15 +1,16 @@
-// Atualiza os preços do site pela Amazon Japão, aos poucos. Roda sozinho de
-// 2 em 2 horas, das 7h às 21h, pelo Agendador de Tarefas do Windows (tarefa
-// "XAN Switch - Precos Amazon"); se o PC estiver desligado, roda quando ligar.
+// Confere o preço em ienes de cada jogo na Amazon Japão — toda segunda, pelo
+// Agendador de Tarefas do Windows (tarefa "XAN Switch - Precos Amazon"); se o
+// PC estiver desligado na segunda, roda quando ligar. A cotação do iene é
+// atualizada todo dia pelo próprio site (/api/cron/cotacao), sem o PC.
 //
-// Uso manual: duplo clique em "ATUALIZAR PRECOS.bat" (nesta pasta) — roda um
-// lote só, igual às rodadas automáticas.
+// Uso manual: duplo clique em "ATUALIZAR PRECOS.bat" (nesta pasta). Só
+// confere os jogos que estão há mais de 5 dias sem conferir.
 //
 // Por que roda no PC e não no site: a Amazon bloqueia (503/captcha) consultas
 // vindas dos servidores da Vercel, mas aceita normalmente as daqui — desde que
-// sejam poucas e espaçadas. Por isso cada rodada abre só alguns links (os que
-// estão há ~2 dias sem conferir), um de cada vez, com pausa entre eles, e para
-// na hora se a Amazon pedir captcha. Só abre os links cadastrados no site.
+// sejam espaçadas. Por isso abre um link de cada vez, com pausa entre eles, e
+// para na hora se a Amazon pedir captcha. Só abre os links cadastrados no site.
+// Quando o preço em ienes muda (entrou ou acabou promoção), avisa no Telegram.
 //
 // O que faz: pede ao site a lista de jogos com preço automático, lê o preço
 // em ienes do lote na Amazon JP, pega a cotação do iene e manda pro site
@@ -25,10 +26,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOG = path.join(ROOT, 'scripts', 'atualizar-precos.log');
 const SITE = process.env.SITE_URL || 'https://www.xanswitch.com.br';
 
-// Ritmo: 8 rodadas por dia (7h às 21h, de 2 em 2 horas) × 6 jogos = cerca de
-// 48 links por dia, então cada jogo é conferido mais ou menos a cada 2 dias.
-const BATCH_SIZE = 6;
-const DUE_AFTER_MS = 46 * 60 * 60 * 1000;
+// Ritmo: uma vez por semana (segunda). Confere todos os jogos que estão há
+// mais de 5 dias sem conferir, um link por vez com pausa (~40 min no total).
+// Se a Amazon pedir captcha no meio, para — a tarefa tenta de novo de hora em
+// hora na segunda e só pega os que faltaram.
+const BATCH_SIZE = 500;
+const DUE_AFTER_MS = 5 * 24 * 60 * 60 * 1000;
 const PAUSE_MIN_MS = 20000;
 const PAUSE_MAX_MS = 45000;
 

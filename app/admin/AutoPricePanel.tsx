@@ -115,13 +115,15 @@ export default function AutoPricePanel({
       {open && (
         <div style={{ marginTop: 14 }}>
           <p style={small}>
-            O seu PC abre o link da Amazon Japão de cada jogo mais ou menos a cada 2 dias, aos poucos: de 2 em
-            2 horas (7h às 21h) ele confere uns 6 jogos, um de cada vez, pra Amazon não bloquear. Isso roda no
-            Agendador de Tarefas do Windows porque a Amazon bloqueia o site; se o PC estiver desligado, roda
-            quando ligar (ou dê duplo clique em scripts\ATUALIZAR PRECOS.bat). O site converte pela cotação do dia
-            e soma o acréscimo do cartão. Se o preço daqui estiver abaixo de <strong>custo + margem</strong>, ele
-            sobe pra esse valor arredondado pra cima (múltiplo de R$5). Nunca baixa sozinho e nunca passa do
-            preço da eShop (o "preço original" do jogo). Você recebe aviso no Telegram quando algo sobe ou dá problema. O botão{' '}
+            <strong>Todo dia às 7h</strong> o site pega a cotação do iene e refaz a conta com o último preço em
+            ienes de cada jogo (não precisa do PC). <strong>Toda segunda</strong> o seu PC abre o link da Amazon
+            Japão de cada jogo, um de cada vez, pra pegar o preço em ienes atualizado e avisar no Telegram quando
+            entrou ou acabou alguma promoção. Isso roda no Agendador de Tarefas do Windows porque a Amazon
+            bloqueia o site; se o PC estiver desligado na segunda, roda quando ligar (ou dê duplo clique em
+            scripts\ATUALIZAR PRECOS.bat). A conta: ienes × cotação + acréscimo do cartão = custo. Se o preço
+            daqui estiver abaixo de <strong>custo + margem</strong>, ele sobe pra esse valor arredondado pra cima
+            (múltiplo de R$5). Nunca baixa sozinho e nunca passa do preço da eShop (o "preço original" do jogo).
+            Você recebe aviso no Telegram quando algo sobe, muda na Amazon ou dá problema. O botão{' '}
             <strong>Recalcular agora</strong> refaz a conta com a última leitura da Amazon e a cotação de agora
             (use depois de mudar a margem).
           </p>
