@@ -1745,6 +1745,24 @@ select {
 select:focus {
   border-color: var(--purple);
 }
+/* Itens da lista aberta (ex.: parcelas): sem isso o Windows mostra texto
+   cinza-escuro em fundo escuro, quase ilegível. */
+select option {
+  color: var(--ink);
+  background-color: var(--surface-2, var(--bg-dark));
+}
+/* Formulário de cartão do Mercado Pago (sempre no tema escuro — ver
+   CardPaymentStep.tsx): parcelas e demais listas com letra branca. */
+#mp-card-payment-brick select,
+#mp-card-payment-brick select option {
+  color: #ffffff !important;
+}
+#mp-card-payment-brick select option {
+  background-color: #1c1338 !important;
+}
+#mp-card-payment-brick select option:checked {
+  background-color: #7b4df5 !important;
+}
 
 label {
   display: block;
