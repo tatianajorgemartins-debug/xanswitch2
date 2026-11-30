@@ -295,7 +295,11 @@ export async function checkPixPaymentAction(paymentId: string, referralSource: s
   // Ids das cobranças do Mercado Pago são letras e números ("ORD01...").
   if (!/^[A-Za-z0-9]+$/.test(paymentId)) return 'failed';
   try {
-    await setMpPaymentReferralSource(paymentId, referralSource && isValidReferralSource(referralSource) ? referralSource : null);
+    // Sem resposta não grava nada: senão reabrir a tela apagaria a resposta
+    // que o cliente já tinha marcado.
+    if (referralSource && isValidReferralSource(referralSource)) {
+      await setMpPaymentReferralSource(paymentId, referralSource);
+    }
     return await syncMercadoPagoPayment(paymentId);
   } catch (err) {
     // Falha passageira (rede, Mercado Pago lento): a tela tenta de novo na

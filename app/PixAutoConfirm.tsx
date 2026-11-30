@@ -21,6 +21,7 @@ export function usePixPaymentStatus(
   referralRef.current = referralSource;
   const onApprovedRef = useRef(onApproved);
   onApprovedRef.current = onApproved;
+  const checkRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!paymentId) return;
@@ -47,6 +48,7 @@ export function usePixPaymentStatus(
       }
     }
 
+    checkRef.current = check;
     const timer = setInterval(check, POLL_INTERVAL_MS);
     function onVisible() {
       if (document.visibilityState === 'visible') check();
@@ -54,10 +56,17 @@ export function usePixPaymentStatus(
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       stopped = true;
+      checkRef.current = null;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [paymentId]);
+
+  // Marcou de onde conheceu a loja: grava na hora, sem esperar a próxima
+  // consulta — muita gente marca e já sai pro app do banco.
+  useEffect(() => {
+    if (referralSource) checkRef.current?.();
+  }, [referralSource]);
 
   return status;
 }

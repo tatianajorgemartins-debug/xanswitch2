@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import type { Game, Order } from '@/lib/db';
 import { formatPriceBR } from '@/lib/whatsapp';
 import { gamePrice } from '@/lib/gamePrice';
+import { REFERRAL_SOURCES } from '@/lib/validation';
 import {
   PAYMENT_METHODS,
   SALE_STATUSES,
@@ -102,6 +103,8 @@ export default function SalesPanel({ orders, games }: { orders: Order[]; games: 
   const [priceMin, setPriceMin] = useState('');
   const [priceMax, setPriceMax] = useState('');
   const [source, setSource] = useState('');
+  // De onde o cliente conheceu a loja ('nenhuma' = não respondeu).
+  const [referral, setReferral] = useState('');
   const [onlyNoCost, setOnlyNoCost] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [visible, setVisible] = useState(40);
@@ -139,6 +142,7 @@ export default function SalesPanel({ orders, games }: { orders: Order[]; games: 
       if (game && o.game_name !== game) return false;
       if (payment && o.payment_method !== payment) return false;
       if (source && (o.source ?? 'site') !== source) return false;
+      if (referral && (o.referral_source ?? 'nenhuma') !== referral) return false;
       const price = toNumber(o.price) ?? 0;
       if (min !== null && price < min) return false;
       if (max !== null && price > max) return false;
@@ -149,7 +153,7 @@ export default function SalesPanel({ orders, games }: { orders: Order[]; games: 
       }
       return true;
     });
-  }, [orders, period, from, to, game, payment, status, customer, priceMin, priceMax, source, onlyNoCost]);
+  }, [orders, period, from, to, game, payment, status, customer, priceMin, priceMax, source, referral, onlyNoCost]);
 
   const totals = useMemo(() => {
     let revenue = 0;
@@ -222,7 +226,7 @@ export default function SalesPanel({ orders, games }: { orders: Order[]; games: 
   }, [filtered]);
 
   const pendingInView = filtered.filter((o) => normalizeStatus(o.status) === 'aguardando_codigo');
-  const activeFilterCount = [game, payment, customer, priceMin, priceMax, source].filter(Boolean).length + (onlyNoCost ? 1 : 0) + (status !== 'validas' ? 1 : 0);
+  const activeFilterCount = [game, payment, customer, priceMin, priceMax, source, referral].filter(Boolean).length + (onlyNoCost ? 1 : 0) + (status !== 'validas' ? 1 : 0);
 
   function clearFilters() {
     setGame('');
@@ -231,6 +235,7 @@ export default function SalesPanel({ orders, games }: { orders: Order[]; games: 
     setPriceMin('');
     setPriceMax('');
     setSource('');
+    setReferral('');
     setOnlyNoCost(false);
     setStatus('validas');
   }
@@ -243,7 +248,7 @@ export default function SalesPanel({ orders, games }: { orders: Order[]; games: 
   }
 
   function exportCsv() {
-    const header = ['Data', 'Hora', 'Jogo', 'Cliente', 'E-mail', 'WhatsApp', 'Pagamento', 'Situação', 'Origem', 'Preço', 'Custo', 'Taxa extra', 'Lucro', 'Observação'];
+    const header = ['Data', 'Hora', 'Jogo', 'Cliente', 'E-mail', 'WhatsApp', 'Pagamento', 'Situação', 'Origem', 'Veio de', 'Preço', 'Custo', 'Taxa extra', 'Lucro', 'Observação'];
     const num = (n: number | null) => (n === null ? '' : n.toFixed(2).replace('.', ','));
     const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
     const lines = filtered.map((o) =>
@@ -257,6 +262,7 @@ export default function SalesPanel({ orders, games }: { orders: Order[]; games: 
         paymentLabel(o.payment_method),
         statusLabel(o.status).replace(/^\S+ /, ''),
         o.source === 'manual' ? 'Lançada à mão' : 'Site',
+        o.referral_source ?? '',
         num(toNumber(o.price)),
         num(toNumber(o.cost)),
         num(toNumber(o.fee)),
@@ -385,6 +391,18 @@ export default function SalesPanel({ orders, games }: { orders: Order[]; games: 
               <option value="">Site e lançadas à mão</option>
               <option value="site">Só do site</option>
               <option value="manual">Só lançadas à mão</option>
+            </select>
+          </label>
+          <label>
+            Veio de
+            <select value={referral} onChange={(e) => setReferral(e.target.value)}>
+              <option value="">Todos os lugares</option>
+              {REFERRAL_SOURCES.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+              <option value="nenhuma">Não informado</option>
             </select>
           </label>
           <label className="adm-check">
@@ -575,6 +593,7 @@ function SaleRow({ order: o, suggestion, onEdit }: { order: Order; suggestion: n
       <span className="adm-sale-main">
         <strong>{o.game_name}</strong>
         <small>
+          {o.source !== 'manual' && <em className="adm-tag" style={{ marginLeft: 0, marginRight: 6 }}>📣 {o.referral_source ?? 'não informado'}</em>}
           {saleCustomer(o)}
           {o.source === 'manual' && <em className="adm-tag">lançada à mão</em>}
           {st !== 'concluido' && <em className={`adm-tag is-${st}`}>{statusLabel(o.status)}</em>}

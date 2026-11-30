@@ -1421,8 +1421,10 @@ function OrdersPanel({
                       <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gold)' }}>⏳ Aguardando código</span>
                     )
                   )}
-                  {o.referral_source && (
-                    <span style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>📣 {o.referral_source}</span>
+                  {o.source !== 'manual' && (
+                    <span style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>
+                      📣 {o.referral_source ? `Veio de: ${o.referral_source}` : 'Origem não informada'}
+                    </span>
                   )}
                 </div>
                 {o.card_points_earned > 0 && (
