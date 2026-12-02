@@ -93,8 +93,8 @@ export default function PurchaseModal({
   // Pix aparecer, pra já ir junto no pedido salvo no banco.
   const [email, setEmail] = useState('');
 
-  // "Como você conheceu a loja?" — opcional, marcado na tela de pagamento
-  // (ver ReferralSourcePicker mais abaixo). null se a pessoa não responder.
+  // "Como você conheceu a loja?" — obrigatório, na tela do e-mail, antes do
+  // pagamento (ver StepChecklistAndEmail e ReferralSourcePicker).
   const [referralSource, setReferralSource] = useState<string | null>(null);
 
   const [pix, setPix] = useState<PixPayload | null>(null);
@@ -252,7 +252,7 @@ export default function PurchaseModal({
 
     (async () => {
       const accessToken = discountApplied ? await getAccessToken() : null;
-      const result = await startPixPaymentAction(item.id, user?.email ?? email, discountApplied, accessToken, item.offerToken ?? null);
+      const result = await startPixPaymentAction(item.id, user?.email ?? email, discountApplied, accessToken, item.offerToken ?? null, referralSource);
       if (result.mode === 'mercadopago') {
         setMpPaymentId(result.paymentId);
         setMpPixCharge({ amount: result.amount, feePercent: result.feePercent });
@@ -374,6 +374,8 @@ export default function PurchaseModal({
               email={email}
               setEmail={setEmail}
               user={user}
+              referralSource={referralSource}
+              setReferralSource={setReferralSource}
               onBack={() => setStep(1)}
               onNext={() => setStep(3)}
             />
@@ -940,6 +942,8 @@ export function StepChecklistAndEmail({
   email,
   setEmail,
   user,
+  referralSource,
+  setReferralSource,
   onBack,
   onNext
 }: {
@@ -948,6 +952,8 @@ export function StepChecklistAndEmail({
   email: string;
   setEmail: (v: string) => void;
   user: User | null;
+  referralSource: string | null;
+  setReferralSource: (v: string | null) => void;
   onBack: () => void;
   onNext: () => void;
 }) {
@@ -968,7 +974,7 @@ export function StepChecklistAndEmail({
   const showEmailError = !user && emailTouched && email.trim() !== '' && !emailValid;
   const whatsappValid = whatsapp.trim() === '' || normalizeWhatsApp(whatsapp) !== null;
   const showWhatsappError = whatsappTouched && !whatsappValid;
-  const canContinue = checked && emailValid && whatsappValid;
+  const canContinue = checked && emailValid && whatsappValid && referralSource !== null;
 
   function handleContinue() {
     if (!canContinue) return;
@@ -1063,6 +1069,15 @@ export function StepChecklistAndEmail({
           Preencheu? O código chega pelo WhatsApp. Deixou em branco? Chega por e-mail.
         </p>
       )}
+
+      <div style={{ marginTop: 18 }}>
+        <ReferralSourcePicker value={referralSource} onChange={setReferralSource} />
+        {checked && emailValid && whatsappValid && referralSource === null && (
+          <p className="purchase-field-error" role="status">
+            Marque como você conheceu a loja pra continuar.
+          </p>
+        )}
+      </div>
 
       <div className="purchase-modal-actions" style={{ marginTop: 20 }}>
         <button type="button" className="btn primary" disabled={!canContinue} onClick={handleContinue}>
@@ -1183,9 +1198,10 @@ export function ReservationTimer() {
   );
 }
 
-// "Como você conheceu a loja?" — opcional, aparece na tela de pagamento.
-// Exportado porque o BulkPurchaseModal usa o mesmo seletor. A resposta vai
-// junto do pedido salvo no banco e aparece pra você em /admin > Pedidos.
+// "Como você conheceu a loja?" — obrigatório, na tela do e-mail (ver
+// StepChecklistAndEmail, usada também pelo BulkPurchaseModal): o botão de
+// continuar só libera depois de marcar. A resposta vai junto do pedido e
+// aparece pra você em /admin > Pedidos e Vendas.
 export function ReferralSourcePicker({
   value,
   onChange
@@ -1195,7 +1211,7 @@ export function ReferralSourcePicker({
 }) {
   return (
     <div className="purchase-referral">
-      <p className="purchase-referral-label">Como você conheceu a XAN Switch? (opcional)</p>
+      <p className="purchase-referral-label">Como você conheceu a XAN Switch?</p>
       <div className="purchase-referral-options">
         {REFERRAL_SOURCES.map((option) => (
           <label key={option} className="purchase-referral-item">
@@ -1407,7 +1423,6 @@ function StepPayment({
     <PaymentLayout
       side={
         <>
-          <ReferralSourcePicker value={referralSource} onChange={setReferralSource} />
           <div className="purchase-urgency-box">
             <p>Após o pagamento, seu código chega por e-mail (ou WhatsApp, se você informou) ainda hoje 🎮</p>
           </div>
@@ -1544,8 +1559,6 @@ function StepCreditPayment({
           hora. Conclua o pagamento por lá; seu código chega por e-mail (ou WhatsApp) assim que a gente confirmar.
         </p>
       </div>
-
-      <ReferralSourcePicker value={referralSource} onChange={setReferralSource} />
 
       {confirmError && (
         <p style={{ color: '#ff8a8a', fontSize: 13, fontWeight: 600, textAlign: 'center', marginBottom: 12 }}>

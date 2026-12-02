@@ -2285,8 +2285,8 @@ label {
   line-height: 1.4;
 }
 
-/* "Como você conheceu a loja?" — opcional, na tela de pagamento. Mais
-   discreto que o checklist (menor, cinza) porque não é obrigatório. */
+/* "Como você conheceu a loja?" — obrigatório, na tela do e-mail, antes do
+   pagamento (o botão de continuar só libera depois de marcar). */
 .purchase-referral {
   margin-bottom: 18px;
 }

@@ -13,7 +13,6 @@ import {
   StepChecklistAndEmail,
   ReservationTimer,
   RegionTutorial,
-  ReferralSourcePicker,
   PaymentLayout,
   CreateAccountOffer
 } from './PurchaseModal';
@@ -84,7 +83,8 @@ export default function BulkPurchaseModal({
     (async () => {
       const result = await startBulkPixPaymentAction(
         items.map((it) => it.id),
-        user?.email ?? email
+        user?.email ?? email,
+        referralSource
       );
       if (result.mode === 'mercadopago') {
         setMpPaymentId(result.paymentId);
@@ -178,6 +178,8 @@ export default function BulkPurchaseModal({
                 email={email}
                 setEmail={setEmail}
                 user={user}
+                referralSource={referralSource}
+                setReferralSource={setReferralSource}
                 onBack={onClose}
                 onNext={() => setStep(2)}
               />
@@ -293,7 +295,6 @@ function BulkStepPayment({
     <PaymentLayout
       side={
         <>
-          <ReferralSourcePicker value={referralSource} onChange={setReferralSource} />
           <div className="purchase-urgency-box">
             <p>Após o pagamento, seus códigos chegam por e-mail (ou WhatsApp, se você informou) ainda hoje 🎮</p>
           </div>

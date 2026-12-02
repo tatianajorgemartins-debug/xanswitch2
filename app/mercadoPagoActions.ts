@@ -103,10 +103,17 @@ async function attachWhatsAppToCharge(paymentId: string): Promise<void> {
   });
 }
 
+// "Como você conheceu a loja?" já vem marcado da tela do e-mail: vai pra
+// cobrança desde a criação, pra não depender da tela ficar aberta.
+function validReferral(value: string | null): string | null {
+  return value && isValidReferralSource(value) ? value : null;
+}
+
 async function createCharge(
   items: MpPaymentItem[],
   email: string,
-  discountCreditId: number | null
+  discountCreditId: number | null,
+  referralSource: string | null = null
 ): Promise<StartPixResult> {
   const subtotal = Math.round(items.reduce((sum, it) => sum + it.price, 0) * 100) / 100;
   // Desconto cobrindo o jogo inteiro (ou valor quebrado demais pra cobrar):
@@ -129,7 +136,8 @@ async function createCharge(
       customer_email: email,
       discount_credit_id: discountCreditId,
       items,
-      payment_method: 'pix'
+      payment_method: 'pix',
+      referral_source: validReferral(referralSource)
     });
     await attachWhatsAppToCharge(charge.id);
     return {
@@ -154,7 +162,8 @@ export async function startPixPaymentAction(
   email: string,
   applyDiscount: boolean,
   accessToken: string | null,
-  offerToken: string | null = null
+  offerToken: string | null = null,
+  referralSource: string | null = null
 ): Promise<StartPixResult> {
   if (!isMercadoPagoEnabled()) return { mode: 'static' };
   const trimmedEmail = email.trim();
@@ -180,12 +189,16 @@ export async function startPixPaymentAction(
     }
   }
 
-  return createCharge([item], trimmedEmail, discountCreditId);
+  return createCharge([item], trimmedEmail, discountCreditId, referralSource);
 }
 
 // Vários jogos da lista de desejos num Pix só (BulkPurchaseModal.tsx). Sem
 // desconto de fidelidade, igual ao confirmBulkOrderAction.
-export async function startBulkPixPaymentAction(gameIds: number[], email: string): Promise<StartPixResult> {
+export async function startBulkPixPaymentAction(
+  gameIds: number[],
+  email: string,
+  referralSource: string | null = null
+): Promise<StartPixResult> {
   if (!isMercadoPagoEnabled()) return { mode: 'static' };
   const trimmedEmail = email.trim();
   if (!isValidEmail(trimmedEmail)) return { mode: 'error', error: 'Digite um e-mail válido.' };
@@ -196,7 +209,7 @@ export async function startBulkPixPaymentAction(gameIds: number[], email: string
   }
   const items = (games as Game[]).map((g) => gameToPaymentItem(g));
 
-  return createCharge(items, trimmedEmail, null);
+  return createCharge(items, trimmedEmail, null, referralSource);
 }
 
 // --- Pix + cartão ---
@@ -211,7 +224,8 @@ export async function startSplitPixPaymentAction(
   gameId: number,
   email: string,
   pixPart: number,
-  offerToken: string | null = null
+  offerToken: string | null = null,
+  referralSource: string | null = null
 ): Promise<StartPixResult> {
   if (!isMercadoPagoEnabled()) return { mode: 'error', error: 'Pix + cartão indisponível no momento.' };
   const trimmedEmail = email.trim();
@@ -238,7 +252,8 @@ export async function startSplitPixPaymentAction(
       discount_credit_id: null,
       items: [item],
       payment_method: 'pix+cartao',
-      split_pix_part: part
+      split_pix_part: part,
+      referral_source: validReferral(referralSource)
     });
     await attachWhatsAppToCharge(charge.id);
     return {

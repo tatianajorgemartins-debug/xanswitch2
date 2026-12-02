@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react';
 import { startSplitPixPaymentAction } from './mercadoPagoActions';
 import { usePixPaymentStatus, PixAutoStatus } from './PixAutoConfirm';
 import { CardPaymentStep } from './CardPaymentStep';
-import { PaymentLayout, ReferralSourcePicker, ReservationTimer } from './PurchaseModal';
+import { PaymentLayout, ReservationTimer } from './PurchaseModal';
 import { formatPriceBR } from '@/lib/whatsapp';
 
 export const SPLIT_STORAGE_PREFIX = 'xan-split-pix-';
@@ -112,7 +112,7 @@ export function SplitPaymentStep({
     if (!valid) return;
     setStarting(true);
     setError(null);
-    const result = await startSplitPixPaymentAction(gameId, email, typed, offerToken).catch(() => ({
+    const result = await startSplitPixPaymentAction(gameId, email, typed, offerToken, referralSource).catch(() => ({
       mode: 'error' as const,
       error: 'A conexão falhou. Tente de novo.'
     }));
@@ -142,7 +142,6 @@ export function SplitPaymentStep({
 
   const side = (
     <>
-      <ReferralSourcePicker value={referralSource} onChange={setReferralSource} />
       <div className="purchase-urgency-box">
         <p>Seu código chega por e-mail (ou WhatsApp, se você informou) ainda hoje, assim que as duas partes forem pagas 🎮</p>
       </div>

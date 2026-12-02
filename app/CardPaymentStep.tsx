@@ -28,7 +28,7 @@ import type { CardInput, SavedCard } from '@/lib/mercadoPago';
 import { formatPriceBR } from '@/lib/whatsapp';
 import { getAccessToken } from '@/lib/wishlist';
 import { usePixPaymentStatus, PixAutoStatus } from './PixAutoConfirm';
-import { PaymentLayout, ReferralSourcePicker } from './PurchaseModal';
+import { PaymentLayout } from './PurchaseModal';
 
 const SDK_URL = 'https://sdk.mercadopago.com/js/v2';
 const BRICK_CONTAINER_ID = 'mp-card-payment-brick';
@@ -379,7 +379,6 @@ export function CardPaymentStep({
     <PaymentLayout
       side={
         <>
-          <ReferralSourcePicker value={referralSource} onChange={setReferralSource} />
           <div className="purchase-urgency-box">
             <p>Pagamento processado pelo Mercado Pago. Aprovou, seu código chega por e-mail (ou WhatsApp, se você informou) ainda hoje 🎮</p>
           </div>
