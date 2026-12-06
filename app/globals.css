@@ -1764,6 +1764,57 @@ select option {
   background-color: #7b4df5 !important;
 }
 
+/* Parcelas em destaque: o bloco "Selecione o número de parcelas" (o único
+   do formulário com título h2) ganha moldura roxa e brilho, e a lista fica
+   maior. As classes do Mercado Pago mudam de nome a cada versão, por isso
+   o seletor usa só o começo delas e a estrutura. */
+#mp-card-payment-brick [class*='fade-wrapper']:has(> h2) {
+  /* O Mercado Pago deixa esse bloco "display: contents" (sem caixa própria). */
+  display: block !important;
+  margin-top: 6px !important;
+  padding: 14px 14px 16px !important;
+  border: 2px solid #9068f2 !important;
+  border-radius: 14px !important;
+  background: rgba(123, 77, 245, 0.14) !important;
+  box-shadow: 0 0 24px rgba(123, 77, 245, 0.35) !important;
+  animation: mp-parcelas-surge 0.6s ease-out both;
+}
+#mp-card-payment-brick [class*='fade-wrapper']:has(> h2) > h2 {
+  margin-top: 0 !important;
+  color: #ffffff !important;
+}
+#mp-card-payment-brick [class*='fade-wrapper']:has(> h2) > h2::before {
+  content: '💳 ';
+}
+#mp-card-payment-brick [class*='fade-wrapper']:has(> h2) select {
+  min-height: 52px;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  border-color: #9068f2 !important;
+}
+@keyframes mp-parcelas-surge {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.card-installments-hint {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(123, 77, 245, 0.14);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+/* No celular, o botão flutuante do WhatsApp cobria a lista de parcelas:
+   some enquanto o formulário do cartão está aberto. */
+@media (max-width: 639px) {
+  body:has(#mp-card-payment-brick) .floating-whatsapp {
+    display: none !important;
+  }
+}
+
 label {
   display: block;
   font-size: 12px;

@@ -497,6 +497,14 @@ export function CardPaymentStep({
             </label>
           )}
           {!ready && <p className="card-payment-loading">Carregando o pagamento seguro do Mercado Pago...</p>}
+          {ready && (
+            // A escolha das parcelas fica no fim do formulário do Mercado
+            // Pago (não dá pra mudar a ordem) e só aparece depois do número
+            // do cartão completo: o aviso diz onde procurar.
+            <p className="card-installments-hint">
+              💳 Digite o número do cartão: a escolha das <strong>parcelas (até 12x)</strong> aparece no fim do formulário, logo acima do botão Pagar.
+            </p>
+          )}
           <div id={BRICK_CONTAINER_ID} className="card-payment-brick" />
         </>
       )}
