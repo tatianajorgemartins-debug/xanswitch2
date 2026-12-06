@@ -11,6 +11,7 @@
 // Visual em ../sorteios-admin.css (painel) e app/sorteio/sorteio.css (telão).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { compressImageFile } from '@/lib/imageCompression';
 import {
   DURACAO_ANIMACAO_MS,
   ESPERA_INICIO_MS,
@@ -46,6 +47,22 @@ type Resposta = { ok: true } | { ok: false; erro: string };
 type Premio = DadosControle['premios'][number];
 
 const SITE = 'xanswitch.com.br';
+
+// A Vercel recusa envios acima de ~4,5 MB (o site nem chega a receber e o
+// painel mostra "A conexão falhou"). Foto de celular passa disso fácil, então
+// diminui no navegador antes de enviar: no máximo 1600 px, em WebP.
+async function formComFotosLeves(el: HTMLFormElement): Promise<FormData> {
+  const form = new FormData(el);
+  for (const [campo, valor] of Array.from(form.entries())) {
+    if (!(valor instanceof File) || valor.size === 0 || !valor.type.startsWith('image/')) continue;
+    try {
+      form.set(campo, await compressImageFile(valor, 1600, 82));
+    } catch {
+      // Se o navegador não conseguir ler a imagem, manda a original mesmo.
+    }
+  }
+  return form;
+}
 
 // O que cada passo do sorteio (a página) significa e o botão do próximo.
 const PASSOS: Record<StatusSorteio, { curto: string; explica: string; acao?: string; confirma?: string }> = {
@@ -271,9 +288,9 @@ function Configurar({ dados, executar, ocupado }: PropsAba) {
     <div className="sa-config">
       <form
         className="sa-form"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          const form = new FormData(e.currentTarget);
+          const form = await formComFotosLeves(e.currentTarget);
           executar(() => salvarSorteioAction(s.id, form), 'Alterações salvas.');
         }}
       >
@@ -477,7 +494,7 @@ function EditorItens({ dados, executar, ocupado }: PropsAba) {
           className="sa-premio-form"
           onSubmit={async (e) => {
             e.preventDefault();
-            const form = new FormData(e.currentTarget);
+            const form = await formComFotosLeves(e.currentTarget);
             if (await executar(() => salvarPremioAction(s.id, premio?.id ?? null, form), 'Item salvo.')) abrir(null);
           }}
         >
