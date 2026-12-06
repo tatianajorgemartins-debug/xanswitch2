@@ -262,7 +262,7 @@ export default function PurchaseModal({
       } else {
         setPix(await generatePixPayload(effectivePrice, item.name));
       }
-    })().catch((err: Error) => setPixError(err.message));
+    })().catch((err: unknown) => setPixError(pixThrownError(err)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, paymentMethod, discountResolved, effectivePrice, item]);
 
@@ -1403,16 +1403,7 @@ function StepPayment({
   }
 
   if (pixError) {
-    return (
-      <>
-        <p style={{ color: '#ff8a8a', fontSize: 14, fontWeight: 600, textAlign: 'center', marginBottom: 18 }}>
-          Não foi possível gerar o Pix agora: {pixError}
-        </p>
-        <button type="button" className="purchase-step-back" onClick={onBack}>
-          ← Voltar
-        </button>
-      </>
-    );
+    return <PixErrorMessage error={pixError} onBack={onBack} />;
   }
 
   if (!pix) {
@@ -1487,6 +1478,45 @@ function StepPayment({
 // conheceu a XAN Switch?" + aviso do e-mail), pra caber sem rolar; no
 // celular, uma embaixo da outra. Usada pelo Pix, pelo cartão
 // (CardPaymentStep.tsx) e pela compra em lote (BulkPurchaseModal.tsx).
+// Quando o site é atualizado com a página do cliente já aberta, a versão
+// antiga da página chama uma ação que não existe mais no servidor ("Server
+// Action ... was not found on the server"). Recarregar resolve, então em vez
+// da mensagem técnica mostra um aviso claro com botão de recarregar.
+const SITE_UPDATED = '__site_atualizado__';
+
+export function pixThrownError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/Server Action|failed-to-find-server-action/i.test(msg)) return SITE_UPDATED;
+  return 'A conexão falhou. Confira a internet e tente de novo.';
+}
+
+export function PixErrorMessage({ error, onBack }: { error: string; onBack: () => void }) {
+  if (error === SITE_UPDATED) {
+    return (
+      <>
+        <p style={{ color: '#ffd27a', fontSize: 14, fontWeight: 600, textAlign: 'center', marginBottom: 18 }}>
+          O site acabou de ser atualizado. Recarregue a página e faça a compra de novo, é rapidinho.
+        </p>
+        <div className="purchase-modal-actions">
+          <button type="button" className="btn primary" onClick={() => window.location.reload()}>
+            Recarregar a página
+          </button>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <p style={{ color: '#ff8a8a', fontSize: 14, fontWeight: 600, textAlign: 'center', marginBottom: 18 }}>
+        Não foi possível gerar o Pix agora: {error}
+      </p>
+      <button type="button" className="purchase-step-back" onClick={onBack}>
+        ← Voltar
+      </button>
+    </>
+  );
+}
+
 export function PaymentLayout({ children, side }: { children: ReactNode; side: ReactNode }) {
   return (
     <div className="payment-layout">

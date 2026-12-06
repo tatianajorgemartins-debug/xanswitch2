@@ -14,7 +14,9 @@ import {
   ReservationTimer,
   RegionTutorial,
   PaymentLayout,
-  CreateAccountOffer
+  CreateAccountOffer,
+  PixErrorMessage,
+  pixThrownError
 } from './PurchaseModal';
 import { XanLoader, useStepLoader } from './XanLoader';
 import { CollectibleCard, DownloadCardButton } from './CollectibleCard';
@@ -95,7 +97,7 @@ export default function BulkPurchaseModal({
       } else {
         setPix(await generatePixPayload(total, `${items.length} jogos`));
       }
-    })().catch((err: Error) => setPixError(err.message));
+    })().catch((err: unknown) => setPixError(pixThrownError(err)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
@@ -275,16 +277,7 @@ function BulkStepPayment({
   }
 
   if (pixError) {
-    return (
-      <>
-        <p style={{ color: '#ff8a8a', fontSize: 14, fontWeight: 600, textAlign: 'center', marginBottom: 18 }}>
-          Não foi possível gerar o Pix agora: {pixError}
-        </p>
-        <button type="button" className="purchase-step-back" onClick={onBack}>
-          ← Voltar
-        </button>
-      </>
-    );
+    return <PixErrorMessage error={pixError} onBack={onBack} />;
   }
 
   if (!pix) {
