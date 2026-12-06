@@ -347,15 +347,22 @@ export function PainelAoVivo({
 export function ListaPremios({
   estado,
   acao,
-  agora = Date.now()
+  agora = Date.now(),
+  compacto = false
 }: {
   estado: EstadoPublico;
   acao?: (p: PremioPublico) => React.ReactNode;
   agora?: number;
+  // Página do participante: no celular vira lista (foto pequena ao lado do texto).
+  compacto?: boolean;
 }) {
   if (!estado.premios.length) return <p className="sorteio-vazio">Os itens serão anunciados em breve.</p>;
+  const acaoDe = (p: PremioPublico) => {
+    const no = acao?.(p);
+    return no ? <div className="sorteio-premio-acao">{no}</div> : null;
+  };
   return (
-    <ul className="sorteio-premios">
+    <ul className={`sorteio-premios${compacto ? ' is-compacto' : ''}`}>
       {estado.premios.map((p, i) => {
         const ganhadores = estado.sorteios.filter((s) => s.id > 0 && s.premioId === p.id && agora >= s.inicio + s.duracao);
         const sorteado = ganhadores.length >= p.ganhadores;
@@ -388,7 +395,7 @@ export function ListaPremios({
                   🏆 {ganhadores.map((g) => (g.ganhador.instagram ? `${g.ganhador.nome} (@${g.ganhador.instagram})` : g.ganhador.nome)).join(', ')}
                 </p>
               )}
-              {acao && <div className="sorteio-premio-acao">{acao(p)}</div>}
+              {acaoDe(p)}
             </div>
           </li>
         );

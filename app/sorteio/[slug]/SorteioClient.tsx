@@ -80,6 +80,16 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [lembrete, setLembrete] = useState(false);
   const cadastro = useRef<HTMLElement>(null);
+  const [desmarcados, setDesmarcados] = useState<number[]>([]);
+  // O botão fixo "Quero participar" (celular) some quando o cartão está na tela.
+  const [cartaoVisivel, setCartaoVisivel] = useState(false);
+  useEffect(() => {
+    const el = cadastro.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(([x]) => setCartaoVisivel(x.isIntersecting), { threshold: 0.15 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [pronto]);
 
   useEffect(() => {
     getCurrentUser()
@@ -157,25 +167,22 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
     }
   }
 
+  // Na lista de prêmios só aparece a situação; a inscrição é feita num lugar
+  // só (o cartão "Como participar", passo 3), pra quem é leigo não se perder.
   function botaoDoItem(p: PremioPublico) {
-    if (inscrito(p.id)) return <span className="sorteio-selo-ok is-pequeno">✔ Participando</span>;
-    if (!publicado || p.status === 'em_breve') {
-      return <span className="sorteio-premio-aviso">Inscrições abrem em breve</span>;
-    }
+    if (inscrito(p.id)) return <span className="sorteio-selo-ok is-pequeno">✔ Você está participando</span>;
+    if (!publicado || p.status === 'em_breve') return <span className="sorteio-premio-aviso">Inscrições abrem em breve</span>;
     if (p.status === 'encerradas') return <span className="sorteio-premio-aviso">Inscrições encerradas</span>;
-    return (
-      <>
-        <button type="button" className="sorteio-botao is-item" disabled={enviando !== null} onClick={() => participar([p.id])}>
-          {enviando?.includes(p.id) ? 'Inscrevendo…' : 'Participar'}
-        </button>
-        {erros[p.id] && (
-          <p className="sorteio-erro" role="alert">
-            {erros[p.id]}
-          </p>
-        )}
-      </>
-    );
+    return null;
   }
+
+  // Passo 3: prêmios abertos que a pessoa ainda não entrou, todos marcados
+  // de início (guarda só os que ela desmarcou).
+  const marcados = faltam.filter((p) => !desmarcados.includes(p.id));
+  const todosFeitos = user !== null && abertos.length > 0 && faltam.length === 0;
+  const passoAtual = !user ? 1 : !normalizado || !aceito ? 2 : 3;
+  const mostrarFixo = status !== 'finalizado' && pronto && faltam.length > 0 && !cartaoVisivel;
+  const dataSorteio = e.sorteio.data ? quando(e.sorteio.data).split(' · ') : null;
 
   return (
     <div className="sorteio-ui sorteio-pagina">
@@ -187,7 +194,7 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
         </Link>
         <span className={`sorteio-pilula${publicado ? ' is-vivo' : ''}`}>
           {publicado && <i className="sorteio-ponto" />}
-          {publicado ? (abertos.length ? 'Inscrições abertas' : 'Ao vivo') : NOME_STATUS[status]}
+          {publicado ? (todosFeitos ? 'Você está participando' : abertos.length ? 'Inscrições abertas' : 'Ao vivo') : NOME_STATUS[status]}
         </span>
       </header>
 
@@ -198,6 +205,25 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
       )}
 
       <main className="sorteio-conteudo">
+        {user && inscricoes.length > 0 && status !== 'finalizado' && (
+          todosFeitos ? (
+            <div className="sorteio-status-topo is-ok" role="status">
+              <span aria-hidden="true">✔</span>
+              <p>
+                <strong>Você está participando!</strong>
+                {abertos.length === 1 ? 'Inscrição confirmada no prêmio.' : `Inscrição confirmada nos ${abertos.length} prêmios.`} Agora é só torcer.
+              </p>
+            </div>
+          ) : faltam.length > 0 ? (
+            <a className="sorteio-status-topo is-parcial" href="#participar">
+              <span aria-hidden="true">✔</span>
+              <p>
+                <strong>Você já está participando de {inscricoes.length === 1 ? '1 prêmio' : `${inscricoes.length} prêmios`}.</strong>
+                {faltam.length === 1 ? 'Falta 1 prêmio aberto. Toque aqui pra entrar nele também.' : `Faltam ${faltam.length} prêmios abertos. Toque aqui pra entrar neles também.`}
+              </p>
+            </a>
+          ) : null
+        )}
         <section className="sorteio-hero">
           {e.sorteio.banner && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -218,19 +244,19 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
               {e.sorteio.descricao}
             </p>
           )}
-          <div className="sorteio-hero-meta sorteio-entra" style={{ '--i': palavras.length + 2 } as React.CSSProperties}>
-            <div className="sorteio-contador" aria-live="polite">
+          <div className="sorteio-numeros sorteio-entra" style={{ '--i': palavras.length + 2 } as React.CSSProperties}>
+            <div aria-live="polite">
               <strong>{participantes.toLocaleString('pt-BR')}</strong>
               <span>{e.participantes === 1 ? 'pessoa participando' : 'pessoas participando'}</span>
             </div>
-            <div className="sorteio-contador is-data">
+            <div>
               <strong>{e.premios.length}</strong>
-              <span>{e.premios.length === 1 ? 'item pra sortear' : 'itens pra sortear'}</span>
+              <span>{e.premios.length === 1 ? 'prêmio' : 'prêmios'}</span>
             </div>
-            {e.sorteio.data && (
-              <div className="sorteio-contador is-data">
-                <strong aria-hidden="true">📅</strong>
-                <span>{quando(e.sorteio.data)}</span>
+            {dataSorteio && (
+              <div>
+                <strong className="is-texto">{dataSorteio[0].replace(' de ', ' ').replace('.', '')}</strong>
+                <span>{dataSorteio[1] ? `às ${dataSorteio[1]}` : 'ao vivo'}</span>
               </div>
             )}
           </div>
@@ -243,70 +269,118 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
           <VoceGanhou estado={e} agora={Date.now() + diferenca} meusCodigos={inscricoes.map((i) => i.codigo)} />
         )}
 
+        <section className="sorteio-secao">
+          <h2 className="sorteio-titulo-secao">
+            <span className="sorteio-rotulo">O que você pode ganhar</span>
+            Prêmios
+          </h2>
+          <ListaPremios estado={e} acao={status === 'finalizado' ? undefined : botaoDoItem} agora={Date.now() + diferenca} compacto />
+        </section>
+
         {status !== 'finalizado' && (
           <section
             ref={cadastro}
-            className={`sorteio-cartao sorteio-participar sorteio-entra${lembrete && !cadastroOk ? ' is-lembrete' : ''}`}
-            style={{ '--i': palavras.length + 3 } as React.CSSProperties}
+            id="participar"
+            className={`sorteio-cartao sorteio-participar${lembrete && !cadastroOk ? ' is-lembrete' : ''}`}
           >
+            <h2 className="sorteio-cartao-titulo">{todosFeitos ? 'Tudo certo!' : 'Como participar'}</h2>
             {!pronto ? (
               <p className="sorteio-carregando">Carregando…</p>
+            ) : todosFeitos ? (
+              <div className="sorteio-pronto">
+                <span aria-hidden="true">🎉</span>
+                <p>
+                  <strong>Você está participando de {abertos.length === 1 ? 'todos os prêmios abertos' : `todos os ${abertos.length} prêmios abertos`}.</strong>
+                  {e.sorteio.data ? ` O sorteio é ao vivo, ${quando(e.sorteio.data).replace(' · ', ' às ')}. ` : ' '}
+                  Se ganhar, a gente fala com você pelo Instagram @{normalizado ?? instaSalvo}. Boa sorte!
+                </p>
+              </div>
             ) : (
-              <>
-                <Passos atual={!user ? 1 : !normalizado || !aceito ? 2 : 3} />
-                {!user ? (
-                  <Entrar />
-                ) : (
-                  <div className="sorteio-confirmar">
+              <ol className="sorteio-etapas">
+                <Etapa n={1} titulo="Entre na sua conta" atual={passoAtual}>
+                  {!user ? (
+                    <Entrar />
+                  ) : (
                     <p className="sorteio-conta">
-                      Entrou como <strong>{user.email}</strong> ·{' '}
+                      {user.email} ·{' '}
                       <button type="button" className="sorteio-link" onClick={() => signOut().catch(() => {})}>
-                        trocar de conta
+                        trocar
                       </button>
                     </p>
-                    <CampoInstagram valor={instagram} onChange={setInstagram} />
-                    <label className="sorteio-aceite">
-                      <input type="checkbox" checked={aceito} onChange={(ev) => setAceito(ev.target.checked)} />
-                      <span>
-                        Aceito o <a href="#regulamento">regulamento</a> do sorteio
-                      </span>
-                    </label>
-                    {cadastroOk ? (
-                      faltam.length > 1 ? (
-                        <button type="button" className="sorteio-botao" disabled={enviando !== null} onClick={() => participar(faltam.map((p) => p.id))}>
-                          {enviando && enviando.length > 1 ? 'Inscrevendo…' : `Participar de todos os ${faltam.length} itens abertos`}
-                        </button>
-                      ) : (
-                        <p className="sorteio-dica">
-                          {faltam.length === 1
-                            ? '👇 Agora é só tocar em "Participar" no item abaixo.'
-                            : abertos.length
-                              ? '✔ Você está em todos os itens abertos. Boa sorte!'
-                              : 'Nenhum item com inscrições abertas agora. Volte daqui a pouco!'}
-                        </p>
-                      )
+                  )}
+                </Etapa>
+                <Etapa n={2} titulo="Seu Instagram e o regulamento" atual={passoAtual}>
+                  {user && (
+                    <div className="sorteio-confirmar">
+                      <CampoInstagram valor={instagram} onChange={setInstagram} />
+                      <label className="sorteio-aceite">
+                        <input type="checkbox" checked={aceito} onChange={(ev) => setAceito(ev.target.checked)} />
+                        <span>
+                          Li e aceito o <a href="#regulamento">regulamento</a>
+                        </span>
+                      </label>
+                    </div>
+                  )}
+                </Etapa>
+                <Etapa n={3} titulo="Escolha os prêmios e confirme" atual={passoAtual} ultimo>
+                  {cadastroOk &&
+                    (faltam.length === 0 ? (
+                      <p className="sorteio-dica">Nenhum prêmio com inscrições abertas agora. Volte daqui a pouco!</p>
                     ) : (
-                      <p className="sorteio-dica">Preencha o @ e aceite o regulamento. Depois escolha os itens abaixo.</p>
-                    )}
-                  </div>
-                )}
-                {erroGeral && (
-                  <p className="sorteio-erro" role="alert">
-                    {erroGeral}
-                  </p>
-                )}
-              </>
+                      <div className="sorteio-confirmar">
+                        <ul className="sorteio-escolha">
+                          {faltam.map((p) => (
+                            <li key={p.id}>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={!desmarcados.includes(p.id)}
+                                  onChange={(ev) =>
+                                    setDesmarcados((d) => (ev.target.checked ? d.filter((x) => x !== p.id) : [...d, p.id]))
+                                  }
+                                />
+                                {p.imagem ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={p.imagem} alt="" />
+                                ) : (
+                                  <i aria-hidden="true">🎁</i>
+                                )}
+                                <span>{p.nome}</span>
+                              </label>
+                              {erros[p.id] && (
+                                <p className="sorteio-erro" role="alert">
+                                  {erros[p.id]}
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                        <button
+                          type="button"
+                          className="sorteio-botao"
+                          disabled={enviando !== null || marcados.length === 0}
+                          onClick={() => participar(marcados.map((p) => p.id))}
+                        >
+                          {enviando
+                            ? 'Confirmando…'
+                            : marcados.length === 0
+                              ? 'Marque pelo menos um prêmio'
+                              : marcados.length === 1
+                                ? 'Confirmar participação'
+                                : `Confirmar nos ${marcados.length} prêmios`}
+                        </button>
+                      </div>
+                    ))}
+                </Etapa>
+              </ol>
+            )}
+            {erroGeral && (
+              <p className="sorteio-erro" role="alert">
+                {erroGeral}
+              </p>
             )}
           </section>
         )}
-
-        <section className="sorteio-secao">
-          <h2 className="sorteio-titulo-secao">
-            <span className="sorteio-rotulo">Escolha do que participar</span>
-            {e.premios.length === 1 ? 'Item do sorteio' : 'Itens do sorteio'}
-          </h2>
-          <ListaPremios estado={e} acao={status === 'finalizado' ? undefined : botaoDoItem} agora={Date.now() + diferenca} />
-        </section>
 
         {e.sorteios.length > 0 && (
           <section className="sorteio-secao">
@@ -321,6 +395,13 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
           </details>
         )}
       </main>
+
+      {/* Celular: atalho fixo pro cartão de participar enquanto ele não está na tela. */}
+      <div className={`sorteio-fixo${mostrarFixo ? ' is-visivel' : ''}`} aria-hidden={!mostrarFixo}>
+        <a className="sorteio-botao" href="#participar" tabIndex={mostrarFixo ? 0 : -1}>
+          {inscricoes.length > 0 ? 'Entrar nos outros prêmios' : 'Quero participar'}
+        </a>
+      </div>
     </div>
   );
 }
@@ -371,17 +452,20 @@ function PainelGanhadores({ estado, diferenca, meusCodigos }: { estado: EstadoPu
   );
 }
 
-function Passos({ atual }: { atual: number }) {
-  const nomes = ['Entrar na conta', 'Instagram e regulamento', 'Escolher os itens'];
+// Um passo do "Como participar", de cima pra baixo: número (✓ quando feito),
+// título e, embaixo, o que fazer nele. Passo futuro fica apagado.
+function Etapa({ n, titulo, atual, ultimo, children }: { n: number; titulo: string; atual: number; ultimo?: boolean; children?: React.ReactNode }) {
+  const estado = n < atual ? 'is-feito' : n === atual ? 'is-atual' : 'is-depois';
   return (
-    <ol className="sorteio-passos" aria-label="Como participar">
-      {nomes.map((n, i) => (
-        <li key={n} className={i + 1 < atual ? 'is-feito' : i + 1 === atual ? 'is-atual' : undefined}>
-          <span>{i + 1 < atual ? '✓' : i + 1}</span>
-          {n}
-        </li>
-      ))}
-    </ol>
+    <li className={`sorteio-etapa ${estado}${ultimo ? ' is-ultima' : ''}`}>
+      <span className="sorteio-etapa-num" aria-hidden="true">
+        {n < atual ? '✓' : n}
+      </span>
+      <div className="sorteio-etapa-corpo">
+        <h3>{titulo}</h3>
+        {n <= atual && children}
+      </div>
+    </li>
   );
 }
 

@@ -1145,10 +1145,15 @@
   .sorteio-pagina .sorteio-conteudo > * {
     grid-column: 1 / -1;
   }
+  /* Prêmios vêm antes no HTML (celular: prêmios e depois o cartão); na tela
+     grande o cartão fica à esquerda e os prêmios à direita, na mesma linha. */
+  .sorteio-pagina .sorteio-conteudo {
+    grid-auto-flow: row dense;
+  }
   .sorteio-pagina .sorteio-conteudo > .sorteio-participar {
     grid-column: 1;
   }
-  .sorteio-pagina .sorteio-conteudo > .sorteio-participar + .sorteio-secao {
+  .sorteio-pagina .sorteio-conteudo > .sorteio-secao:has(+ .sorteio-participar) {
     grid-column: 2;
   }
 }
@@ -1392,4 +1397,350 @@
 }
 .sorteio-ganhador-insta:hover {
   text-decoration: underline;
+}
+
+/* ==========================================================================
+   Página do participante, pensada pro celular e pra quem é leigo:
+   números do topo, aviso "Você está participando", prêmios em lista,
+   "Como participar" em passos de cima pra baixo e botão fixo no rodapé.
+   ========================================================================== */
+
+/* Números do topo: três blocos iguais, lado a lado. */
+.sorteio-numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 560px;
+}
+.sorteio-numeros > div {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: rgba(23, 15, 46, 0.75);
+  box-shadow: inset 0 0 0 1px var(--s-borda);
+  text-align: center;
+}
+.sorteio-numeros strong {
+  color: #fff;
+  font-size: 1.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 0 24px rgba(123, 77, 245, 0.7);
+}
+.sorteio-numeros strong.is-texto {
+  font-size: 1.15rem;
+  line-height: 1.25;
+  text-shadow: none;
+}
+.sorteio-numeros span {
+  color: var(--s-apagado);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Aviso no topo: "Você está participando!" */
+.sorteio-status-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  color: var(--s-tinta);
+  text-decoration: none;
+  animation: sorteio-entra 0.6s var(--s-saida) both;
+}
+.sorteio-status-topo > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.sorteio-status-topo p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.sorteio-status-topo strong {
+  display: block;
+  font-size: 1.1rem;
+}
+.sorteio-status-topo.is-ok {
+  background: linear-gradient(135deg, rgba(78, 240, 95, 0.18), rgba(78, 240, 95, 0.06));
+  box-shadow: inset 0 0 0 1.5px rgba(78, 240, 95, 0.6), 0 0 30px rgba(78, 240, 95, 0.15);
+}
+.sorteio-status-topo.is-ok > span {
+  background: var(--s-verde);
+  color: #0a0716;
+}
+.sorteio-status-topo.is-ok strong {
+  color: var(--s-verde);
+}
+.sorteio-status-topo.is-parcial {
+  background: rgba(255, 210, 78, 0.1);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 210, 78, 0.55);
+}
+.sorteio-status-topo.is-parcial > span {
+  background: var(--s-ouro);
+  color: #0a0716;
+}
+.sorteio-status-topo.is-parcial strong {
+  color: var(--s-ouro);
+}
+
+/* Cartão "Como participar" */
+.sorteio-participar {
+  scroll-margin-top: 16px;
+}
+.sorteio-cartao-titulo {
+  margin: 0 0 16px;
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-stretch: 110%;
+  text-transform: uppercase;
+}
+.sorteio-etapas {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sorteio-etapa {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 20px;
+}
+.sorteio-etapa.is-ultima {
+  padding-bottom: 0;
+}
+/* Linha ligando um passo ao próximo. */
+.sorteio-etapa:not(.is-ultima)::before {
+  content: '';
+  position: absolute;
+  top: 38px;
+  bottom: 4px;
+  left: 16px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(164, 99, 255, 0.2);
+}
+.sorteio-etapa.is-feito::before {
+  background: rgba(78, 240, 95, 0.45);
+}
+.sorteio-etapa-num {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--s-card);
+  box-shadow: inset 0 0 0 1px var(--s-borda);
+  color: var(--s-apagado);
+  font-weight: 800;
+}
+.sorteio-etapa.is-atual .sorteio-etapa-num {
+  background: linear-gradient(135deg, var(--s-roxo), var(--s-roxo-2));
+  box-shadow: 0 0 0 4px rgba(123, 77, 245, 0.25), 0 0 20px rgba(123, 77, 245, 0.6);
+  color: #fff;
+}
+.sorteio-etapa.is-feito .sorteio-etapa-num {
+  background: rgba(78, 240, 95, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(78, 240, 95, 0.5);
+  color: var(--s-verde);
+}
+.sorteio-etapa-corpo {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 5px;
+}
+.sorteio-etapa-corpo h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.sorteio-etapa.is-depois h3 {
+  color: var(--s-rotulo);
+}
+.sorteio-etapa.is-feito h3 {
+  color: var(--s-apagado);
+}
+
+/* Passo 3: lista de prêmios pra marcar */
+.sorteio-escolha {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sorteio-escolha label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 1px var(--s-borda);
+  font-weight: 700;
+  cursor: pointer;
+}
+.sorteio-escolha label:has(input:checked) {
+  background: rgba(123, 77, 245, 0.16);
+  box-shadow: inset 0 0 0 1.5px var(--s-roxo-2);
+}
+.sorteio-escolha input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--s-roxo);
+}
+.sorteio-escolha img,
+.sorteio-escolha i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--s-card-2);
+  font-style: normal;
+}
+.sorteio-escolha span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Tudo feito, dentro do cartão */
+.sorteio-pronto {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.sorteio-pronto > span {
+  font-size: 2rem;
+  line-height: 1;
+}
+.sorteio-pronto p {
+  margin: 0;
+  color: var(--s-apagado);
+}
+.sorteio-pronto strong {
+  color: var(--s-tinta);
+}
+
+/* Botão fixo no rodapé (só celular) */
+.sorteio-fixo {
+  display: none;
+}
+@media (max-width: 899px) {
+  .sorteio-fixo {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: block;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(10, 7, 22, 0.96) 60%, rgba(10, 7, 22, 0));
+    transform: translateY(110%);
+    transition: transform 0.35s var(--s-saida);
+    pointer-events: none;
+  }
+  .sorteio-fixo.is-visivel {
+    transform: none;
+    pointer-events: auto;
+  }
+  .sorteio-fixo .sorteio-botao {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    text-decoration: none;
+  }
+}
+
+/* Prêmios em lista no celular: foto pequena ao lado do texto. */
+@media (max-width: 640px) {
+  .sorteio-premios.is-compacto {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio:hover {
+    transform: none;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio-foto,
+  .sorteio-premios.is-compacto .sorteio-premio-foto.is-vazia {
+    aspect-ratio: auto;
+    min-height: 104px;
+    height: 100%;
+    font-size: 2rem;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio-foto img {
+    position: absolute;
+    inset: 0;
+  }
+  /* A situação (inscrições abertas etc.) vira uma faixa no pé da foto. */
+  .sorteio-premios.is-compacto .sorteio-premio-foto .sorteio-pilula,
+  .sorteio-premios.is-compacto .sorteio-premio-foto.is-vazia .sorteio-pilula {
+    top: auto;
+    right: 6px;
+    bottom: 6px;
+    left: 6px;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 5px;
+    border-radius: 8px;
+    background: rgba(10, 7, 22, 0.88);
+    font-size: 0.58rem;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio-foto .sorteio-ponto {
+    display: none;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio-texto {
+    gap: 6px;
+    padding: 12px;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio-texto strong {
+    font-size: 1rem;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio-texto p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.85rem;
+  }
+  .sorteio-premios.is-compacto .sorteio-premio-acao {
+    padding-top: 2px;
+  }
+  .sorteio-premios.is-compacto .sorteio-selo-ok.is-pequeno,
+  .sorteio-premios.is-compacto .sorteio-premio-aviso {
+    padding: 7px 10px;
+    font-size: 0.8rem;
+  }
+  /* Espaço pro botão fixo não cobrir o regulamento. */
+  .sorteio-pagina .sorteio-conteudo {
+    padding-bottom: 110px;
+  }
 }
