@@ -21,6 +21,7 @@ import {
 } from './db';
 import { buildWhatsAppContactLink, formatPriceBR } from './whatsapp';
 import { gamePrice } from './gamePrice';
+import { FEATURED_PROMO_VALUE, featuredDefaultLabel } from './featuredFranchise';
 import { getWishlistCounts } from './supabaseAdmin';
 import { runningPromoBanner, PROMO_BANNER_KEY, type ActivePromoBanner } from './promoBanner';
 import { getPromoEventGames } from './db';
@@ -162,12 +163,16 @@ export const loadCatalogData = cache(async (): Promise<CatalogData> => {
   const featuredFranchiseLabel = await getSiteSetting(FEATURED_FRANCHISE_LABEL_KEY);
   const featuredFranchise =
     featuredFranchiseEnabled && featuredFranchiseName
-      ? { franchise: featuredFranchiseName, label: featuredFranchiseLabel || `🔥 Jogos de ${featuredFranchiseName}` }
+      ? { franchise: featuredFranchiseName, label: featuredFranchiseLabel || featuredDefaultLabel(featuredFranchiseName) }
       : null;
 
   const promoBanner = await loadPromoBanner();
 
   const items = games.map(toItem);
+  // Botão "Jogos em promoção" sem nenhum jogo em promoção: some sozinho
+  // (volta quando algum jogo entrar em promoção).
+  const featuredFranchiseShown =
+    featuredFranchise?.franchise === FEATURED_PROMO_VALUE && !items.some((it) => it.isOnSale) ? null : featuredFranchise;
   const featuredItems = byRecentFirst(games.filter((g) => g.is_featured)).map(toItem);
   const bestsellerItems = byRecentFirst(games.filter((g) => g.is_bestseller)).map(toItem);
   const upcomingItems = byRecentFirst(games.filter((g) => g.is_upcoming)).map(toItem);
@@ -194,7 +199,7 @@ export const loadCatalogData = cache(async (): Promise<CatalogData> => {
     reviews: reviews.map(toReviewItem),
     whatsappContactUrl: buildWhatsAppContactLink(),
     reviewsBannerUrl,
-    featuredFranchise,
+    featuredFranchise: featuredFranchiseShown,
     promoBanner,
     promoStrip: loadPromoStrip(games),
     // fora do site oficial (computador de teste) o jogo sempre abre

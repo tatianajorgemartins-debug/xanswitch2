@@ -23,6 +23,7 @@ import { setSalesStatusAction } from './salesActions';
 import './admin.css';
 import SorteiosPanel, { type SorteioLista } from './SorteiosPanel';
 import AutoPricePanel from './AutoPricePanel';
+import { FEATURED_PROMO_SLUG, FEATURED_PROMO_VALUE, featuredDefaultLabel } from '@/lib/featuredFranchise';
 import type { AutoPriceRun, AutoPriceSettings } from '@/lib/autoPricing';
 import {
   createGameAction,
@@ -2259,8 +2260,11 @@ function FeaturedFranchisePanel({
     router.refresh();
   }
 
+  const isPromo = franchise === FEATURED_PROMO_VALUE;
   const shareableLink =
-    typeof window !== 'undefined' && franchise ? `${window.location.origin}/franquia/${encodeURIComponent(franchise)}` : '';
+    typeof window !== 'undefined' && franchise
+      ? `${window.location.origin}/franquia/${isPromo ? FEATURED_PROMO_SLUG : encodeURIComponent(franchise)}`
+      : '';
 
   async function handleCopyLink() {
     if (!shareableLink) return;
@@ -2290,7 +2294,8 @@ function FeaturedFranchisePanel({
       </h4>
       <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--ink-dim)', lineHeight: 1.5 }}>
         Um botão chamativo do lado de "Ver avaliações" no catálogo, pra divulgar uma promoção específica — ex:
-        ativando com "Legend Of Zelda", aparece um botão que mostra só os jogos dessa franquia quando clicado.
+        ativando com "Legend Of Zelda", aparece um botão que mostra só os jogos dessa franquia quando clicado. Escolhendo
+        "🏷️ Jogos em promoção", o botão mostra todos os jogos que estão com preço promocional.
       </p>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
@@ -2311,7 +2316,7 @@ function FeaturedFranchisePanel({
 
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 200px', minWidth: 180 }}>
-          <label htmlFor="franchise-select">Franquia</label>
+          <label htmlFor="franchise-select">O que o botão mostra</label>
           <select
             id="franchise-select"
             value={franchise}
@@ -2320,12 +2325,14 @@ function FeaturedFranchisePanel({
               setSaved(false);
             }}
           >
-            {allFranchises.length === 0 && <option value="">Nenhuma franquia cadastrada ainda</option>}
-            {allFranchises.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
+            <option value={FEATURED_PROMO_VALUE}>🏷️ Jogos em promoção</option>
+            <optgroup label="Franquia">
+              {allFranchises.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
         <div style={{ flex: '2 1 260px', minWidth: 220 }}>
@@ -2333,7 +2340,7 @@ function FeaturedFranchisePanel({
           <input
             id="franchise-label"
             type="text"
-            placeholder={`Padrão: 🔥 Jogos de ${franchise || '...'}`}
+            placeholder={`Padrão: ${franchise ? featuredDefaultLabel(franchise) : '🔥 Jogos de ...'}`}
             value={label}
             onChange={(e) => {
               setLabel(e.target.value);
@@ -2354,7 +2361,7 @@ function FeaturedFranchisePanel({
       {franchise && (
         <div>
           <p style={{ margin: '0 0 6px', fontSize: 12.5, color: 'var(--ink-dim)' }}>
-            Link direto pra compartilhar (abre o site já filtrado nessa franquia, mesmo com o botão desativado):
+            Link direto pra compartilhar (abre o site já filtrado {isPromo ? 'nos jogos em promoção' : 'nessa franquia'}, mesmo com o botão desativado):
           </p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <input type="text" readOnly value={shareableLink} onFocus={(e) => e.target.select()} style={{ flex: 1, minWidth: 220 }} />

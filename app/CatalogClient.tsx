@@ -31,6 +31,7 @@ import { scrollToResults } from './scrollToResults';
 import { fallbackToOriginal, IMAGE_SIZES, imageSrcSet } from '@/lib/imageVariants';
 import { afterPageLoad } from '@/lib/afterPageLoad';
 import { QUAL_LINK_LOGIN_FLAG } from './qual-link/loginFlag';
+import { FEATURED_PROMO_VALUE } from '@/lib/featuredFranchise';
 
 // O quiz "Qual Link é você?" só é baixado quando alguém abre.
 const QualLinkQuiz = dynamic(() => import('./qual-link/QualLinkQuiz'), { ssr: false });
@@ -340,7 +341,11 @@ export default function CatalogClient({
   // mas já existe aqui por causa do hoisting normal de function declaration.
   useEffect(() => {
     if (!initialFranchiseFilter) return;
-    setFranchiseFilter(initialFranchiseFilter);
+    if (initialFranchiseFilter === FEATURED_PROMO_VALUE) {
+      // Link de promoções sem nenhum jogo em promoção: mostra o catálogo todo.
+      if (!items.some((it) => it.isOnSale)) return;
+      setSaleOnly(true);
+    } else setFranchiseFilter(initialFranchiseFilter);
     scrollToGrid();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFranchiseFilter]);
@@ -662,6 +667,7 @@ export default function CatalogClient({
   // Botão de franquia em destaque (ver render mais abaixo) — mesma lógica
   // de handleFilterFlag, só que filtrando por franquia em vez de "mais
   // vendido"/"mais aguardado".
+  // O botão também pode mostrar os jogos em promoção (FEATURED_PROMO_VALUE).
   function handleFranchiseHighlight(franchise: string) {
     setQuery('');
     setPlatformFilter('all');
@@ -669,7 +675,15 @@ export default function CatalogClient({
     setPriceMin('');
     setPriceMax('');
     setQuickFilter(null);
-    setFranchiseFilter(franchise);
+    setEventFilter(null);
+    setOtherFranchises(false);
+    if (franchise === FEATURED_PROMO_VALUE) {
+      setFranchiseFilter('');
+      setSaleOnly(true);
+    } else {
+      setSaleOnly(false);
+      setFranchiseFilter(franchise);
+    }
     scrollToGrid();
   }
 
