@@ -1798,6 +1798,49 @@ select option {
     transform: translateY(8px);
   }
 }
+/* Tabela de parcelas no topo do pagamento com cartão (CardPaymentStep). */
+.card-installments-table {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 2px solid #9068f2;
+  border-radius: 14px;
+  background: rgba(123, 77, 245, 0.14);
+  box-shadow: 0 0 24px rgba(123, 77, 245, 0.25);
+}
+.card-installments-table summary {
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.card-installments-table ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 12px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.card-installments-table li {
+  display: grid;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.card-installments-table li strong {
+  color: #ffffff;
+  font-size: 0.9rem;
+}
+.card-installments-table li span {
+  color: var(--ink-dim);
+  font-size: 0.75rem;
+}
+.card-installments-table p {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 0.75rem;
+}
 .card-installments-hint {
   margin: 0 0 12px;
   padding: 10px 12px;

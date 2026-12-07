@@ -59,6 +59,33 @@ type MercadoPagoInstance = {
     paymentTypeId?: string;
   }) => Promise<{ payer_costs: { installments: number; recommended_message: string; total_amount: number }[] }[]>;
 };
+// Parcelas do crédito pra um valor, sem precisar do número do cartão: o
+// Mercado Pago responde pela bandeira (Mastercard e Visa têm a mesma
+// tabela). Nunca derruba a tela: sem resposta, devolve lista vazia.
+type InstallmentRow = { installments: number; each: number; total: number };
+async function fetchInstallmentTable(publicKey: string, amount: number): Promise<InstallmentRow[]> {
+  try {
+    const url =
+      'https://api.mercadopago.com/v1/payment_methods/installments' +
+      `?public_key=${encodeURIComponent(publicKey)}&amount=${amount.toFixed(2)}&payment_method_id=master`;
+    const r = await fetch(url);
+    if (!r.ok) return [];
+    const data = (await r.json()) as { payer_costs?: { installments: number; installment_amount: number; total_amount: number }[] }[];
+    // A primeira opção é a da bandeira (sem banco específico).
+    const costs = data[0]?.payer_costs ?? [];
+    return costs
+      .filter((c) => c.installments >= 1 && c.installments <= 12)
+      .map((c) => ({ installments: c.installments, each: c.installment_amount, total: c.total_amount }));
+  } catch {
+    return [];
+  }
+}
+function installmentLabel(r: InstallmentRow): string {
+  return r.installments === 1
+    ? `1x de R$ ${formatPriceBR(r.each)} (à vista)`
+    : `${r.installments}x de R$ ${formatPriceBR(r.each)} (total R$ ${formatPriceBR(r.total)})`;
+}
+
 type MercadoPagoSdk = new (publicKey: string, options: { locale: string }) => MercadoPagoInstance;
 
 declare global {
@@ -174,6 +201,19 @@ export function CardPaymentStep({
       cancelled = true;
     };
   }, [gameId, splitPixId, offerToken]);
+
+  // Tabela de parcelas mostrada no topo, sem precisar digitar o cartão.
+  const [tabela, setTabela] = useState<InstallmentRow[] | null>(null);
+  useEffect(() => {
+    if (!charge || !publicKey) return;
+    let cancelled = false;
+    fetchInstallmentTable(publicKey, charge.amount).then((t) => {
+      if (!cancelled) setTabela(t);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [charge, publicKey]);
 
   useEffect(() => {
     if (!loggedIn) return;
@@ -302,12 +342,19 @@ export function CardPaymentStep({
           .catch(() => []);
         if (cancelled) return;
         const costs = options[0]?.payer_costs ?? [];
+        // Sem resposta pra esse cartão (ou cartão salvo como débito): antes
+        // caía só no "1x" e o cliente achava que não dava pra parcelar. Agora
+        // usa a tabela geral do crédito (Visa/Mastercard), igual à do topo.
+        const geral = selectedCard.paymentTypeId === 'debit_card' ? [] : await fetchInstallmentTable(publicKey, charge.amount);
+        if (cancelled) return;
         setInstallmentOptions(
-          costs.length > 0
+          costs.length > 1
             ? costs
                 .filter((c) => c.installments <= 12)
                 .map((c) => ({ installments: c.installments, label: c.recommended_message, total: c.total_amount }))
-            : [{ installments: 1, label: `1x de R$ ${formatPriceBR(charge.amount)}`, total: charge.amount }]
+            : geral.length > 0
+              ? geral.map((g) => ({ installments: g.installments, label: installmentLabel(g), total: g.total }))
+              : [{ installments: 1, label: `1x de R$ ${formatPriceBR(charge.amount)}`, total: charge.amount }]
         );
         setReady(true);
       })
@@ -401,6 +448,33 @@ export function CardPaymentStep({
             </p>
           )}
         </>
+      )}
+
+      {/* Tabela de parcelas logo no topo, antes de digitar o cartão. */}
+      {tabela && tabela.length > 1 && (
+        <details className="card-installments-table" open>
+          <summary>
+            💳 Parcelas no crédito: até {tabela[tabela.length - 1].installments}x de R$ {formatPriceBR(tabela[tabela.length - 1].each)}
+          </summary>
+          <ul>
+            {tabela.map((t) => (
+              <li key={t.installments}>
+                <strong>
+                  {t.installments}x R$ {formatPriceBR(t.each)}
+                </strong>
+                <span>{t.installments === 1 ? 'à vista' : `total R$ ${formatPriceBR(t.total)}`}</span>
+              </li>
+            ))}
+          </ul>
+          <p>Valores do Mercado Pago pra Visa e Mastercard (os juros das parcelas são da operadora).</p>
+        </details>
+      )}
+
+      {selectedCard?.paymentTypeId === 'debit_card' && (
+        <p className="card-installments-hint">
+          Esse cartão salvo está como <strong>débito</strong>, então só aceita à vista. Pra parcelar, escolha &quot;Usar outro cartão&quot; e
+          digite o cartão de crédito.
+        </p>
       )}
 
       {error && (
@@ -497,12 +571,9 @@ export function CardPaymentStep({
             </label>
           )}
           {!ready && <p className="card-payment-loading">Carregando o pagamento seguro do Mercado Pago...</p>}
-          {ready && (
-            // A escolha das parcelas fica no fim do formulário do Mercado
-            // Pago (não dá pra mudar a ordem) e só aparece depois do número
-            // do cartão completo: o aviso diz onde procurar.
+          {ready && tabela && tabela.length > 1 && (
             <p className="card-installments-hint">
-              💳 Digite o número do cartão: a escolha das <strong>parcelas (até 12x)</strong> aparece no fim do formulário, logo acima do botão Pagar.
+              Você escolhe a parcela no fim do formulário, logo acima do botão <strong>Pagar</strong>.
             </p>
           )}
           <div id={BRICK_CONTAINER_ID} className="card-payment-brick" />
