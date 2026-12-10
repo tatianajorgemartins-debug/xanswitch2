@@ -1671,73 +1671,192 @@
   }
 }
 
-/* Prêmios em lista no celular: foto pequena ao lado do texto. */
+/* Cards dos itens, todos com a mesma disposição e o mesmo tamanho: foto
+   quadrada (recortada igual em todos), nome sempre no mesmo espaço (até 3
+   linhas) e as informações alinhadas embaixo. */
+.sorteio-premios {
+  align-items: stretch;
+}
+.sorteio-premio-foto,
+.sorteio-premio-foto.is-vazia {
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+}
+.sorteio-premio-foto img {
+  position: absolute;
+  inset: 0;
+}
+.sorteio-premio-texto strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  min-height: calc(3 * 1.25em);
+  line-height: 1.25;
+}
+
+/* Página do participante: lista compacta (foto pequena ao lado do texto),
+   no celular e no computador, pra ver todos os prêmios sem rolar muito. */
+.sorteio-premios.is-compacto {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.sorteio-premios.is-compacto .sorteio-premio {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 92px;
+  border-radius: 14px;
+}
+.sorteio-premios.is-compacto .sorteio-premio:hover {
+  transform: none;
+}
+.sorteio-premios.is-compacto .sorteio-premio-foto,
+.sorteio-premios.is-compacto .sorteio-premio-foto.is-vazia {
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: 92px;
+  font-size: 2rem;
+}
+/* A situação (inscrições abertas etc.) vira uma faixa no pé da foto. */
+.sorteio-premios.is-compacto .sorteio-premio-foto .sorteio-pilula,
+.sorteio-premios.is-compacto .sorteio-premio-foto.is-vazia .sorteio-pilula {
+  top: auto;
+  right: 5px;
+  bottom: 5px;
+  left: 5px;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: 7px;
+  background: rgba(10, 7, 22, 0.88);
+  font-size: 0.56rem;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+.sorteio-premios.is-compacto .sorteio-premio-foto .sorteio-ponto {
+  display: none;
+}
+.sorteio-premios.is-compacto .sorteio-premio-texto {
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+}
+.sorteio-premios.is-compacto .sorteio-premio-texto strong {
+  -webkit-line-clamp: 2;
+  min-height: 0;
+  font-size: 0.98rem;
+}
+.sorteio-premios.is-compacto .sorteio-premio-texto p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  font-size: 0.82rem;
+}
+.sorteio-premios.is-compacto .sorteio-premio-meta span {
+  padding: 2px 8px;
+  font-size: 0.7rem;
+}
+.sorteio-premios.is-compacto .sorteio-premio-acao {
+  margin-top: 0;
+  padding-top: 0;
+}
+.sorteio-premios.is-compacto .sorteio-selo-ok.is-pequeno,
+.sorteio-premios.is-compacto .sorteio-premio-aviso {
+  display: inline-block;
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+}
+
+/* ---------- Página do participante mais curta ---------- */
+.sorteio-pagina .sorteio-titulo {
+  font-size: clamp(1.9rem, 1rem + 4vw, 3.4rem);
+}
+.sorteio-pagina .sorteio-titulo-secao {
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.6rem);
+}
+.sorteio-pagina .sorteio-hero {
+  gap: 10px;
+  padding-top: 4px;
+}
+.sorteio-pagina .sorteio-descricao {
+  font-size: 0.98rem;
+}
+.sorteio-pagina .sorteio-descricao.is-curta {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.sorteio-ler-mais {
+  justify-self: start;
+  margin-top: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--s-lilas);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sorteio-pagina .sorteio-numeros > div {
+  padding: 8px 8px;
+  border-radius: 12px;
+}
+.sorteio-pagina .sorteio-numeros strong {
+  font-size: 1.35rem;
+}
+.sorteio-pagina .sorteio-numeros strong.is-texto {
+  font-size: 1rem;
+}
+.sorteio-pagina .sorteio-cartao-titulo {
+  margin-bottom: 12px;
+  font-size: 1.15rem;
+}
+.sorteio-pagina .sorteio-etapa {
+  padding-bottom: 14px;
+}
+.sorteio-entrar-email {
+  justify-self: center;
+}
+@media (min-width: 900px) {
+  /* Banner à esquerda, título e números à direita. */
+  .sorteio-pagina .sorteio-hero.tem-banner {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    column-gap: 28px;
+    align-content: center;
+  }
+  .sorteio-pagina .sorteio-hero.tem-banner > * {
+    grid-column: 2;
+  }
+  .sorteio-pagina .sorteio-hero.tem-banner > .sorteio-banner {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+  .sorteio-pagina .sorteio-hero.tem-banner .sorteio-titulo {
+    font-size: clamp(2rem, 1rem + 2vw, 3rem);
+  }
+}
 @media (max-width: 640px) {
-  .sorteio-premios.is-compacto {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+  .sorteio-pagina .sorteio-conteudo {
+    gap: 20px;
+    padding-top: 10px;
   }
   .sorteio-premios.is-compacto .sorteio-premio {
-    display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
-    align-items: stretch;
-  }
-  .sorteio-premios.is-compacto .sorteio-premio:hover {
-    transform: none;
+    grid-template-columns: 84px minmax(0, 1fr);
+    min-height: 84px;
   }
   .sorteio-premios.is-compacto .sorteio-premio-foto,
   .sorteio-premios.is-compacto .sorteio-premio-foto.is-vazia {
-    aspect-ratio: auto;
-    min-height: 104px;
-    height: 100%;
-    font-size: 2rem;
-  }
-  .sorteio-premios.is-compacto .sorteio-premio-foto img {
-    position: absolute;
-    inset: 0;
-  }
-  /* A situação (inscrições abertas etc.) vira uma faixa no pé da foto. */
-  .sorteio-premios.is-compacto .sorteio-premio-foto .sorteio-pilula,
-  .sorteio-premios.is-compacto .sorteio-premio-foto.is-vazia .sorteio-pilula {
-    top: auto;
-    right: 6px;
-    bottom: 6px;
-    left: 6px;
-    justify-content: center;
-    gap: 4px;
-    padding: 4px 5px;
-    border-radius: 8px;
-    background: rgba(10, 7, 22, 0.88);
-    font-size: 0.58rem;
-    letter-spacing: 0.02em;
-    line-height: 1.15;
-    text-align: center;
-    white-space: normal;
-  }
-  .sorteio-premios.is-compacto .sorteio-premio-foto .sorteio-ponto {
-    display: none;
-  }
-  .sorteio-premios.is-compacto .sorteio-premio-texto {
-    gap: 6px;
-    padding: 12px;
-  }
-  .sorteio-premios.is-compacto .sorteio-premio-texto strong {
-    font-size: 1rem;
-  }
-  .sorteio-premios.is-compacto .sorteio-premio-texto p {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    font-size: 0.85rem;
-  }
-  .sorteio-premios.is-compacto .sorteio-premio-acao {
-    padding-top: 2px;
-  }
-  .sorteio-premios.is-compacto .sorteio-selo-ok.is-pequeno,
-  .sorteio-premios.is-compacto .sorteio-premio-aviso {
-    padding: 7px 10px;
-    font-size: 0.8rem;
+    min-height: 84px;
   }
   /* Espaço pro botão fixo não cobrir o regulamento. */
   .sorteio-pagina .sorteio-conteudo {

@@ -81,6 +81,8 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
   const [lembrete, setLembrete] = useState(false);
   const cadastro = useRef<HTMLElement>(null);
   const [desmarcados, setDesmarcados] = useState<number[]>([]);
+  // Descrição longa começa resumida (3 linhas) com "Ler tudo".
+  const [descricaoAberta, setDescricaoAberta] = useState(false);
   // O botão fixo "Quero participar" (celular) some quando o cartão está na tela.
   const [cartaoVisivel, setCartaoVisivel] = useState(false);
   useEffect(() => {
@@ -171,8 +173,8 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
   // só (o cartão "Como participar", passo 3), pra quem é leigo não se perder.
   function botaoDoItem(p: PremioPublico) {
     if (inscrito(p.id)) return <span className="sorteio-selo-ok is-pequeno">✔ Você está participando</span>;
-    if (!publicado || p.status === 'em_breve') return <span className="sorteio-premio-aviso">Inscrições abrem em breve</span>;
-    if (p.status === 'encerradas') return <span className="sorteio-premio-aviso">Inscrições encerradas</span>;
+    // A situação do item (em breve, encerradas) já aparece na faixa da foto.
+    if (!publicado) return <span className="sorteio-premio-aviso">Inscrições abrem em breve</span>;
     return null;
   }
 
@@ -224,7 +226,7 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
             </a>
           ) : null
         )}
-        <section className="sorteio-hero">
+        <section className={`sorteio-hero${e.sorteio.banner ? ' tem-banner' : ''}`}>
           {e.sorteio.banner && (
             // eslint-disable-next-line @next/next/no-img-element
             <img className="sorteio-banner" src={e.sorteio.banner} alt="" />
@@ -240,9 +242,17 @@ export default function SorteioClient({ inicial, previa = false }: { inicial: Es
             ))}
           </h1>
           {e.sorteio.descricao && (
-            <p className="sorteio-descricao sorteio-entra" style={{ '--i': palavras.length + 1 } as React.CSSProperties}>
+            <p
+              className={`sorteio-descricao sorteio-entra${!descricaoAberta && e.sorteio.descricao.length > 180 ? ' is-curta' : ''}`}
+              style={{ '--i': palavras.length + 1 } as React.CSSProperties}
+            >
               {e.sorteio.descricao}
             </p>
+          )}
+          {e.sorteio.descricao && e.sorteio.descricao.length > 180 && (
+            <button type="button" className="sorteio-ler-mais" onClick={() => setDescricaoAberta((v) => !v)}>
+              {descricaoAberta ? 'Mostrar menos' : 'Ler tudo'}
+            </button>
           )}
           <div className="sorteio-numeros sorteio-entra" style={{ '--i': palavras.length + 2 } as React.CSSProperties}>
             <div aria-live="polite">
@@ -495,6 +505,8 @@ function CampoInstagram({ valor, onChange }: { valor: string; onChange: (v: stri
 // Entrar com a mesma conta da loja (sem sair da página do sorteio).
 function Entrar() {
   const [modo, setModo] = useState<'entrar' | 'criar'>('entrar');
+  // O formulário de e-mail fica recolhido (a maioria entra pelo Google).
+  const [comEmail, setComEmail] = useState(false);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -528,6 +540,12 @@ function Entrar() {
         </svg>
         Entrar com o Google
       </button>
+      {!comEmail ? (
+        <button type="button" className="sorteio-link sorteio-entrar-email" onClick={() => setComEmail(true)}>
+          Prefiro entrar com e-mail e senha
+        </button>
+      ) : (
+      <>
       <p className="sorteio-ou">
         <span>ou com e-mail</span>
       </p>
@@ -554,6 +572,8 @@ function Entrar() {
       <button type="button" className="sorteio-link" onClick={() => setModo(modo === 'entrar' ? 'criar' : 'entrar')}>
         {modo === 'entrar' ? 'Não tem conta? Criar conta' : 'Já tenho conta. Entrar'}
       </button>
+      </>
+      )}
       {erro && (
         <p className="sorteio-erro" role="alert">
           {erro}
