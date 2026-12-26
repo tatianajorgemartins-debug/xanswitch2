@@ -38,6 +38,7 @@ import {
   confirmOrderPointsAction,
   sendGameCodeAction,
   markCodeSentByWhatsAppAction,
+  updateOrderContactAction,
   adjustClientPointsAction,
   updateReviewsBannerAction,
   removeReviewsBannerAction,
@@ -129,6 +130,14 @@ export default function AdminClient({
   }
   // Vendas pagas que ainda esperam a chave (o resto já está concluído).
   const pendingOrders = useMemo(() => orders.filter((o) => normalizeStatus(o.status) === 'aguardando_codigo'), [orders]);
+  // Códigos enviados nos últimos 3 dias: continuam à mão em "Pedidos a
+  // entregar" pra reenviar (código errado, número errado do cliente).
+  const recentSentOrders = useMemo(() => {
+    const limit = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    return orders
+      .filter((o) => o.code_sent_at && new Date(o.code_sent_at).getTime() >= limit)
+      .sort((a, b) => new Date(b.code_sent_at!).getTime() - new Date(a.code_sent_at!).getTime());
+  }, [orders]);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingGame, setEditingGame] = useState<Game | null>(null);
 
@@ -454,7 +463,7 @@ export default function AdminClient({
                 </p>
               </div>
             </div>
-            <OrdersPanel orders={pendingOrders} stalledSplits={stalledSplits} onDelete={handleDeleteOrder} />
+            <OrdersPanel orders={pendingOrders} recentSent={recentSentOrders} stalledSplits={stalledSplits} onDelete={handleDeleteOrder} />
           </section>
         )}
 
@@ -1290,10 +1299,12 @@ type StalledSplit = { id: string; email: string; gameName: string; pixTotal: num
 
 function OrdersPanel({
   orders,
+  recentSent,
   stalledSplits,
   onDelete
 }: {
   orders: Order[];
+  recentSent: Order[];
   stalledSplits: StalledSplit[];
   onDelete: (id: number) => void;
 }) {
@@ -1455,6 +1466,47 @@ function OrdersPanel({
           ))}
         </div>
       )}
+      {recentSent.length > 0 && (
+        <details style={{ marginTop: 16 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 14 }}>
+            ↻ Enviados nos últimos 3 dias ({recentSent.length}) — reenviar o código ou corrigir o contato
+          </summary>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+            {recentSent.map((o) => (
+              <div
+                key={o.id}
+                style={{
+                  border: '1px solid rgba(78,240,95,.25)',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  alignItems: 'center'
+                }}
+              >
+                <strong style={{ fontSize: 14 }}>{o.game_name}</strong>
+                <span style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>#{o.id}</span>
+                {o.customer_email && <span style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>✉ {o.customer_email}</span>}
+                {o.customer_whatsapp && (
+                  <span style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>💬 {formatWhatsApp(o.customer_whatsapp)}</span>
+                )}
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)', flexBasis: '100%' }}>
+                  ✓ Enviado{o.code_sent_via === 'whatsapp' ? ' pelo WhatsApp' : o.code_sent_via === 'email' ? ' por e-mail' : ''} em{' '}
+                  {new Date(o.code_sent_at!).toLocaleString('pt-BR')}
+                  {o.delivered_code ? (
+                    <>
+                      {' '}
+                      · chave <code>{o.delivered_code}</code>
+                    </>
+                  ) : null}
+                </span>
+                {o.customer_email && <DeliveryComposer order={o} />}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -1474,6 +1526,32 @@ function DeliveryComposer({ order }: { order: Order }) {
   const [code, setCode] = useState('');
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  // Corrigir o contato (cliente digitou o e-mail ou o WhatsApp errado).
+  const [editingContact, setEditingContact] = useState(false);
+  const [emailInput, setEmailInput] = useState(order.customer_email ?? '');
+  const [whatsInput, setWhatsInput] = useState(order.customer_whatsapp ? formatWhatsApp(order.customer_whatsapp) : '');
+  const [savingContact, setSavingContact] = useState(false);
+  // Contato mudou (corrigido): volta pro canal padrão do contato novo.
+  useEffect(() => {
+    setChannel(whatsappNumber ? 'whatsapp' : 'email');
+  }, [whatsappNumber]);
+
+  async function saveContact() {
+    setSavingContact(true);
+    setResult(null);
+    try {
+      const r = await updateOrderContactAction(order.id, emailInput, whatsInput);
+      setResult(r);
+      if (r.ok) {
+        setEditingContact(false);
+        router.refresh();
+      }
+    } catch {
+      setResult({ ok: false, message: 'Não deu pra salvar o contato. Tente de novo.' });
+    } finally {
+      setSavingContact(false);
+    }
+  }
 
   const price = parseFloat(order.price);
   const data = {
@@ -1609,6 +1687,38 @@ function DeliveryComposer({ order }: { order: Order }) {
             {!isWhatsApp && (
               <div>
                 <span style={{ color: 'var(--ink-dim)' }}>Assunto:</span> {buildDeliverySubject(order.game_name)}
+              </div>
+            )}
+            <div style={{ marginTop: 4 }}>
+              <button
+                type="button"
+                className="btn ghost"
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={() => setEditingContact((v) => !v)}
+              >
+                {editingContact ? 'Cancelar correção' : '✏️ Corrigir e-mail/WhatsApp do cliente'}
+              </button>
+            </div>
+            {editingContact && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
+                <label style={{ display: 'grid', gap: 3, fontSize: 12, color: 'var(--ink-dim)' }}>
+                  E-mail
+                  <input type="email" value={emailInput} onChange={(e) => setEmailInput(e.target.value)} style={{ minWidth: 220 }} />
+                </label>
+                <label style={{ display: 'grid', gap: 3, fontSize: 12, color: 'var(--ink-dim)' }}>
+                  WhatsApp (vazio = só e-mail)
+                  <input
+                    type="text"
+                    inputMode="tel"
+                    placeholder="(21) 99999-8888"
+                    value={whatsInput}
+                    onChange={(e) => setWhatsInput(e.target.value)}
+                    style={{ minWidth: 170 }}
+                  />
+                </label>
+                <button type="button" className="btn primary" style={{ fontSize: 12.5, padding: '6px 14px' }} disabled={savingContact} onClick={saveContact}>
+                  {savingContact ? 'Salvando...' : 'Salvar contato'}
+                </button>
               </div>
             )}
             {alreadySent && order.delivered_code && (

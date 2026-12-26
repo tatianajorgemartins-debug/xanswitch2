@@ -264,7 +264,8 @@ export async function confirmCreditOrderAction(
     items: [{ gameName, price, amazonJpUrl: game.amazonJpUrl }],
     total: price,
     customerEmail: trimmedEmail,
-    customerWhatsApp: whatsapp
+    customerWhatsApp: whatsapp,
+    confirmCustomer: false
   }));
 
   return { ok: true };

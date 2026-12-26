@@ -23,6 +23,7 @@ import {
   deleteOrder,
   getOrderById,
   markOrderCodeSent,
+  updateOrderContact,
   setOrderCardPointsConfirmed,
   createPointAdjustment,
   createDiscountCredit,
@@ -42,6 +43,7 @@ import {
 import { MP_CARD_FEE_KEY, MP_PIX_FEE_KEY } from '@/lib/paymentFees';
 import { buildDeliveryHtml, buildDeliverySubject, buildDeliveryText } from '@/lib/deliveryEmail';
 import { buildWhatsAppContactLink } from '@/lib/whatsapp';
+import { isValidEmail, normalizeWhatsApp } from '@/lib/validation';
 
 const PLATFORMS: Platform[] = ['switch1', 'switch2', 'both'];
 const GAME_TYPES: GameType[] = ['base', 'dlc', 'update'];
@@ -547,6 +549,30 @@ export async function markCodeSentByWhatsAppAction(
   }
   revalidatePath('/admin');
   return { ok: true, message: 'Marcado como enviado pelo WhatsApp.' };
+}
+
+// Corrige o e-mail e/ou o WhatsApp do cliente num pedido (ele digitou
+// errado na compra) — depois é só reenviar o código pelo contato certo.
+// WhatsApp vazio = entrega por e-mail.
+export async function updateOrderContactAction(
+  orderId: number,
+  rawEmail: string,
+  rawWhatsApp: string
+): Promise<{ ok: boolean; message: string }> {
+  await requireAuth();
+  const email = String(rawEmail ?? '').trim();
+  if (!isValidEmail(email)) return { ok: false, message: 'E-mail inválido. Confira o que foi digitado.' };
+  const typed = String(rawWhatsApp ?? '').trim();
+  const whatsapp = typed ? normalizeWhatsApp(typed) : null;
+  if (typed && !whatsapp) return { ok: false, message: 'WhatsApp inválido. Use DDD + número, ex: (21) 99999-8888.' };
+  try {
+    await updateOrderContact(orderId, email, whatsapp);
+  } catch (err) {
+    console.error('[pedidos] Falha ao corrigir o contato:', err);
+    return { ok: false, message: 'Não deu pra salvar o contato. Tente de novo.' };
+  }
+  revalidatePath('/admin');
+  return { ok: true, message: 'Contato corrigido.' };
 }
 
 // Confirma (ou desmarca, caso você clique por engano) os pontos do card

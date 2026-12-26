@@ -13,6 +13,9 @@
 //   envios abaixo engolem os próprios erros e só registram um log no
 //   servidor.
 
+import { sendPurchaseConfirmationEmail } from './purchaseConfirmation';
+import { buildWhatsAppContactLink } from './whatsapp';
+
 type OrderNotification = {
   // amazonJpUrl: link do jogo na Amazon Japão (campo do admin), pra comprar
   // o código direto do aviso. Null quando o jogo ainda não tem link.
@@ -22,6 +25,10 @@ type OrderNotification = {
   // WhatsApp que o cliente informou pra receber a chave (opcional, só
   // números com 55 na frente). Null = entrega por e-mail.
   customerWhatsApp?: string | null;
+  // Manda também o "obrigado, sua compra foi registrada" pro cliente (ver
+  // lib/purchaseConfirmation.ts). false no crédito parcelado por link
+  // externo, em que o pedido é registrado antes de o cliente pagar.
+  confirmCustomer?: boolean;
 };
 
 function deliveryLine(order: OrderNotification): string {
@@ -166,6 +173,16 @@ export async function sendTelegramMessage(text: string): Promise<void> {
 // não receber o aviso automático, e ainda assim conseguir ver o pedido na
 // hora certa em /admin > Pedidos.
 export async function notifyNewOrder(order: OrderNotification): Promise<void> {
+  if (order.confirmCustomer !== false) {
+    await sendPurchaseConfirmationEmail(
+      order.customerEmail,
+      { gameNames: order.items.map((it) => it.gameName), viaWhatsApp: Boolean(order.customerWhatsApp) },
+      buildWhatsAppContactLink()
+    ).catch((err) => {
+      console.error('[notifications] Falha ao enviar a confirmação de compra pro cliente:', err);
+    });
+  }
+
   await sendOrderEmail(order).catch((err) => {
     console.error('[notifications] Falha ao enviar e-mail de novo pedido:', err);
   });

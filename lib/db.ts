@@ -805,6 +805,12 @@ export async function setOrderWhatsApp(id: number, whatsapp: string): Promise<vo
   await getSql()`UPDATE orders SET customer_whatsapp = ${whatsapp} WHERE id = ${id}`;
 }
 
+// Corrige o contato do cliente num pedido (admin > Pedidos, quando o
+// cliente digitou o e-mail ou o WhatsApp errado na compra).
+export async function updateOrderContact(id: number, email: string, whatsapp: string | null): Promise<void> {
+  await getSql()`UPDATE orders SET customer_email = ${email}, customer_whatsapp = ${whatsapp} WHERE id = ${id}`;
+}
+
 export async function setMpPaymentWhatsApp(id: string, whatsapp: string): Promise<void> {
   await getSql()`UPDATE mp_payments SET customer_whatsapp = ${whatsapp} WHERE id = ${id}`;
 }
