@@ -373,6 +373,9 @@ export default function AdminClient({
           <a href="/" target="_blank" rel="noreferrer" className="adm-side-link">
             🔗 Abrir a loja
           </a>
+          <a href="/admin/cinco-anos" className="adm-side-link">
+            💜 Extras
+          </a>
           <form action={logoutAction}>
             <button type="submit" className="adm-side-link">
               ↩ Sair do painel
