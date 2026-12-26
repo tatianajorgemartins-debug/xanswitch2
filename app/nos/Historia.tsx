@@ -38,13 +38,14 @@ export default function Historia({
 
   return (
     <>
-      {dados?.musica && <Musica ref={musica} url={dados.musica.path} inicio={dados.musica.inicio} mostrar={!envelope} />}
+      {dados?.musica && <Musica ref={musica} url={dados.musica.path} inicio={dados.musica.inicio} volume={dados.musica.volume} mostrar={!envelope} />}
       {comecou && dados && <Linha dados={dados} />}
       {envelope && (
         <Abertura
           paraQuem={paraQuem}
           dica={dica}
           trancado={!dados}
+          sensor={Boolean(dados?.fundo.sensor && dados.fundo.paralaxe > 0)}
           tentar={tentar}
           aoTocar={() => musica.current?.tocar()}
           aoAbrir={comecar}

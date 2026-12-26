@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BUCKET_FOTOS, BUCKET_MUSICA, FUNDO_LIMITES, FUNDO_PADRAO, LIMITE_BLOCOS, LIMITE_MUSICA_MB, blocoPronto, fotosDe, normalizarSenha, type Bloco, type CincoAnos, type Foto, type Fundo, type Musica, type TipoBloco } from '@/lib/cincoAnos';
+import { BUCKET_FOTOS, BUCKET_MUSICA, FUNDO_LIMITES, FUNDO_PADRAO, LIMITE_BLOCOS, LIMITE_MUSICA_MB, VOLUME_PADRAO, amplitudeDoVolume, blocoPronto, fotosDe, normalizarSenha, type Bloco, type CincoAnos, type Foto, type Fundo, type Musica, type TipoBloco } from '@/lib/cincoAnos';
 import { pintarFundo } from '@/app/nos/fundo';
 import { getSupabaseBrowser } from '@/lib/supabaseBrowser';
 import { autorizarFotoAction, autorizarMusicaAction, salvarCincoAnosAction } from './actions';
@@ -407,6 +407,12 @@ function AjusteMusica({ musica, urlInicial, mudar }: { musica: Musica | null; ur
   const [erro, setErro] = useState<string | null>(null);
   const campo = useRef<HTMLInputElement>(null);
   const player = useRef<HTMLAudioElement>(null);
+  const volume = musica?.volume;
+
+  // A prévia toca no mesmo volume da página.
+  useEffect(() => {
+    if (player.current && volume !== undefined) player.current.volume = amplitudeDoVolume(volume);
+  }, [volume, url]);
 
   async function enviar(arquivo: File) {
     setErro(null);
@@ -439,7 +445,7 @@ function AjusteMusica({ musica, urlInicial, mudar }: { musica: Musica | null; ur
         });
       if (error) throw new Error(`A música não subiu: ${error.message}`);
       setUrl(local);
-      mudar({ path: r.ticket.path, nome: arquivo.name.replace(/\.[^.]+$/, ''), inicio: 0 });
+      mudar({ path: r.ticket.path, nome: arquivo.name.replace(/\.[^.]+$/, ''), inicio: 0, volume: musica?.volume ?? VOLUME_PADRAO });
     } catch (err) {
       URL.revokeObjectURL(local);
       setErro(err instanceof Error ? err.message : 'A música não subiu.');
@@ -466,6 +472,12 @@ function AjusteMusica({ musica, urlInicial, mudar }: { musica: Musica | null; ur
         <>
           <p className="ca-musica-nome">{musica.nome || 'Sua música'}</p>
           {url && <audio ref={player} src={url} controls preload="metadata" />}
+          <label className="ca-faixa">
+            <span>Volume na página<i>{musica.volume}</i></span>
+            <input type="range" min={5} max={100} value={musica.volume} onChange={(e) => mudar({ ...musica, volume: Number(e.target.value) })} />
+            <small><span>bem baixinho</span><span>original do arquivo</span></small>
+          </label>
+          <p className="ca-nota">Dê o play e mexa na barra pra ouvir. Se você estiver num iPhone, a prévia daqui toca sempre no volume original, mas a página respeita a barra.</p>
           <p className="ca-nota">Na página ela começa em <b>{relogioDe(musica.inicio)}</b>. Pra começar no refrão, leve o player até lá e toque no botão.</p>
           <div className="ca-acoes">
             <button type="button" disabled={!url} onClick={() => mudar({ ...musica, inicio: Math.round((player.current?.currentTime ?? 0) * 10) / 10 })}>Começar neste ponto</button>
@@ -546,6 +558,15 @@ function AjusteFundo({ fundo, fotos, mudar }: { fundo: Fundo; fotos: string[]; m
         </div>
       )}
       {faixa({ chave: 'paralaxe', rotulo: 'Força do paralax', de: 'desligado', ate: 'bem forte' })}
+      {fundo.paralaxe > 0 && (
+        <>
+          <label className="ca-marca">
+            <input type="checkbox" checked={fundo.sensor} onChange={(e) => mudar({ sensor: e.target.checked })} />
+            <span>Reagir quando ela inclinar o celular</span>
+          </label>
+          {fundo.sensor && <p className="ca-nota">No iPhone, aparece uma pergunta do próprio aparelho quando ela toca no lacre, pedindo acesso ao movimento. Se ela não permitir, a página segue normal.</p>}
+        </>
+      )}
       <div className="ca-acoes">
         <button type="button" onClick={() => mudar(FUNDO_PADRAO)}>Voltar ao padrão</button>
       </div>

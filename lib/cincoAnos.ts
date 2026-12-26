@@ -16,13 +16,20 @@ export type TipoBloco = Bloco['tipo'];
 
 // Fundo com a foto do momento e força do paralax. Tudo em 0 a 100, menos o
 // desfoque, que é em pixels.
-export type Fundo = { foto: boolean; desfoque: number; escuro: number; roxo: number; paralaxe: number };
-export const FUNDO_PADRAO: Fundo = { foto: true, desfoque: 18, escuro: 45, roxo: 70, paralaxe: 60 };
+export type Fundo = { foto: boolean; desfoque: number; escuro: number; roxo: number; paralaxe: number; sensor: boolean };
+export const FUNDO_PADRAO: Fundo = { foto: true, desfoque: 18, escuro: 45, roxo: 70, paralaxe: 60, sensor: true };
 // O escuro tem um mínimo pra o texto branco continuar legível.
 export const FUNDO_LIMITES = { desfoque: [0, 50], escuro: [25, 85], roxo: [0, 100], paralaxe: [0, 100] } as const;
 
 // Música de fundo. `inicio` é o segundo em que ela começa a tocar.
-export type Musica = { path: string; nome: string; inicio: number };
+// `volume` vai de 5 a 100, onde 100 é o volume original do arquivo.
+export type Musica = { path: string; nome: string; inicio: number; volume: number };
+export const VOLUME_PADRAO = 45;
+
+// O ouvido percebe volume em curva: sem isto, metade da barra ainda soa alto.
+export function amplitudeDoVolume(volume: number): number {
+  return Math.pow(volume / 100, 2);
+}
 
 export type CincoAnos = {
   codigo: string;
@@ -106,7 +113,8 @@ export function limparFundo(v: unknown): Fundo {
     desfoque: num('desfoque'),
     escuro: num('escuro'),
     roxo: num('roxo'),
-    paralaxe: num('paralaxe')
+    paralaxe: num('paralaxe'),
+    sensor: typeof f.sensor === 'boolean' ? f.sensor : FUNDO_PADRAO.sensor
   };
 }
 
@@ -114,7 +122,8 @@ export function limparMusica(v: unknown): Musica | null {
   const m = v as Partial<Musica> | null;
   if (!m || typeof m.path !== 'string' || !/^[a-z0-9/-]+\.(mp3|m4a)$/.test(m.path)) return null;
   const inicio = Number(m.inicio);
-  return { path: m.path, nome: txt(m.nome, 120), inicio: Number.isFinite(inicio) && inicio > 0 ? Math.round(Math.min(inicio, 3600) * 10) / 10 : 0 };
+  const volume = typeof m.volume === 'number' && Number.isFinite(m.volume) ? Math.round(Math.min(100, Math.max(5, m.volume))) : VOLUME_PADRAO;
+  return { path: m.path, volume, nome: txt(m.nome, 120), inicio: Number.isFinite(inicio) && inicio > 0 ? Math.round(Math.min(inicio, 3600) * 10) / 10 : 0 };
 }
 
 export function limparCincoAnos(v: unknown, codigo: string): CincoAnos {

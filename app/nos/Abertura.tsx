@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ouvirSensor, pedirSensor } from './sensor';
 import { centroDe, estourar, menosMovimento, vibrar } from './movimento';
 
 // O envelope amarrado com o fio vermelho. A senha solta o fio, o toque no
@@ -9,6 +10,7 @@ export default function Abertura({
   paraQuem,
   dica,
   trancado,
+  sensor,
   tentar,
   aoTocar,
   aoAbrir,
@@ -17,6 +19,7 @@ export default function Abertura({
   paraQuem: string;
   dica: string;
   trancado: boolean;
+  sensor: boolean;
   tentar: (senha: string) => Promise<string | null>;
   aoTocar: () => void;
   aoAbrir: () => void;
@@ -29,6 +32,7 @@ export default function Abertura({
   const porta = useRef<HTMLDivElement>(null);
   const envelope = useRef<HTMLDivElement>(null);
   const lacre = useRef<HTMLButtonElement>(null);
+  const tocado = useRef(false);
   const tempos = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
@@ -36,8 +40,8 @@ export default function Abertura({
     return () => lista.forEach(clearTimeout);
   }, []);
 
-  // Aqui não há rolagem: a profundidade vem do dedo (ou do mouse) e, nos
-  // celulares que liberam sem perguntar, da inclinação do aparelho.
+  // Aqui não há rolagem: a profundidade vem do dedo (ou do mouse) e da
+  // inclinação do aparelho, quando ele libera sem perguntar.
   useEffect(() => {
     const el = porta.current;
     if (!el || menosMovimento()) return;
@@ -57,15 +61,12 @@ export default function Abertura({
       if (!q) q = requestAnimationFrame(passo);
     };
     const dedo = (e: PointerEvent) => ir((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
-    const inclina = (e: DeviceOrientationEvent) => {
-      if (e.gamma !== null && e.beta !== null) ir(e.gamma / 28, (e.beta - 45) / 28);
-    };
     window.addEventListener('pointermove', dedo);
-    window.addEventListener('deviceorientation', inclina);
+    const soltarSensor = ouvirSensor(ir);
     return () => {
       cancelAnimationFrame(q);
       window.removeEventListener('pointermove', dedo);
-      window.removeEventListener('deviceorientation', inclina);
+      soltarSensor();
     };
   }, []);
 
@@ -91,10 +92,14 @@ export default function Abertura({
     vibrar(20);
   }
 
-  function abrir() {
-    if (abrindo || trancado) return;
+  async function abrir() {
+    if (tocado.current || trancado) return;
+    tocado.current = true;
+    // Som e sensor têm que ser pedidos dentro do toque, senão o celular bloqueia.
+    aoTocar();
+    // No iPhone espera a resposta, pra a abertura não passar atrás da pergunta.
+    if (sensor && !menosMovimento()) await pedirSensor();
     setAbrindo(true);
-    aoTocar(); // tem que ser dentro do toque, senão o celular bloqueia o som
     vibrar([15, 60, 25]);
     if (lacre.current) estourar(...centroDe(lacre.current), 26);
     const rapido = menosMovimento();

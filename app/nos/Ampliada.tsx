@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Bloco, Fundo } from '@/lib/cincoAnos';
 import { criarFundo } from './fundo';
 import { menosMovimento } from './movimento';
+import { ouvirSensor } from './sensor';
 
 export type FotoAberta = Extract<Bloco, { tipo: 'foto' }>;
 
@@ -139,6 +140,16 @@ export default function Ampliada({
     pintor.current?.mostrar(i, fotos[i].foto.mini);
   }, [fotos, fundo, i]);
 
+  // Inclinar o celular inclina a foto e move o fundo pro lado contrário.
+  useEffect(() => {
+    if (!fundo.sensor || !fundo.paralaxe || menosMovimento()) return;
+    return ouvirSensor((x, y) => {
+      const forca = fundo.paralaxe / 100;
+      caixa.current?.style.setProperty('--ix', (x * forca).toFixed(3));
+      caixa.current?.style.setProperty('--iy', (y * forca).toFixed(3));
+    });
+  }, [fundo]);
+
   const f = fotos[i];
   return (
     <div
@@ -168,25 +179,27 @@ export default function Ampliada({
       }}
     >
       <div className="nos-fundo" ref={caixaFundo} aria-hidden="true" />
-      <div className="nos-grande" ref={papel}>
-        {/* A largura sai das medidas da foto: assim a moldura já nasce do
-            tamanho certo, antes da imagem grande terminar de carregar. */}
-        <div
-          key={f.id}
-          className={sentido > 0 ? 'vem-dir' : sentido < 0 ? 'vem-esq' : ''}
-          style={{ width: `min(calc(100vw - 60px), calc(64vh * ${(f.foto.w / f.foto.h).toFixed(4)}), 760px)` }}
-        >
-          <img
-            src={f.foto.path}
-            alt={f.legenda || 'Foto de nós dois'}
-            width={f.foto.w}
-            height={f.foto.h}
-            style={{ backgroundImage: `url("${f.foto.mini}")` }}
-          />
-          <div className="nos-grande-texto">
-            {f.legenda && <h2>{f.legenda}</h2>}
-            {f.data && <p className="nos-grande-data">{f.data}</p>}
-            {f.historia && <p>{f.historia}</p>}
+      <div className="nos-inclina-foto">
+        <div className="nos-grande" ref={papel}>
+          {/* A largura sai das medidas da foto: assim a moldura já nasce do
+              tamanho certo, antes da imagem grande terminar de carregar. */}
+          <div
+            key={f.id}
+            className={sentido > 0 ? 'vem-dir' : sentido < 0 ? 'vem-esq' : ''}
+            style={{ width: `min(calc(100vw - 60px), calc(64vh * ${(f.foto.w / f.foto.h).toFixed(4)}), 760px)` }}
+          >
+            <img
+              src={f.foto.path}
+              alt={f.legenda || 'Foto de nós dois'}
+              width={f.foto.w}
+              height={f.foto.h}
+              style={{ backgroundImage: `url("${f.foto.mini}")` }}
+            />
+            <div className="nos-grande-texto">
+              {f.legenda && <h2>{f.legenda}</h2>}
+              {f.data && <p className="nos-grande-data">{f.data}</p>}
+              {f.historia && <p>{f.historia}</p>}
+            </div>
           </div>
         </div>
       </div>

@@ -9,6 +9,7 @@ import Raspadinha from './Raspadinha';
 import Roleta from './Roleta';
 import { criarFundo } from './fundo';
 import { estourar, menosMovimento } from './movimento';
+import { ouvirSensor } from './sensor';
 
 // A linha do tempo: o fio vermelho desce puxado pela rolagem, passa por cada
 // polaroid (que cai e balança quando ele chega) e termina num coração. Atrás
@@ -102,6 +103,9 @@ export default function Linha({ dados }: { dados: DadosPagina }) {
     let ultimoScroll = window.scrollY;
     let ponta = -1e6;
     let claro: boolean | null = null;
+    // Inclinação do celular: `alvo` é o que o sensor diz, `inc` persegue com calma.
+    const alvoInc = { x: 0, y: 0 };
+    const inc = { x: 0, y: 0 };
 
     function medir() {
       if (!r || !camada) return;
@@ -211,6 +215,13 @@ export default function Linha({ dados }: { dados: DadosPagina }) {
       const dv = y - ultimoScroll;
       ultimoScroll = y;
       let mexeu = Math.abs(dv) > 0.1;
+      if (Math.abs(alvoInc.x - inc.x) + Math.abs(alvoInc.y - inc.y) > 0.002) {
+        inc.x += (alvoInc.x - inc.x) * 0.1;
+        inc.y += (alvoInc.y - inc.y) * 0.1;
+        mexeu = true;
+      }
+      const ix = inc.x * prof;
+      const iy = inc.y * prof;
 
       // Céu
       const fracao = Math.min(1, Math.max(0, y / alturaTotal));
@@ -222,20 +233,21 @@ export default function Linha({ dados }: { dados: DadosPagina }) {
       if (prof) {
         planos.forEach((el, i) => {
           const ladrilho = [430, 370, 310][i];
-          el.style.transform = `translate3d(0, ${-((y * [0.05, 0.13, 0.26][i] * prof) % ladrilho)}px, 0)`;
+          const f = [8, 18, 34][i];
+          el.style.transform = `translate3d(${(-ix * Math.min(f, 28)).toFixed(1)}px, ${(-((y * [0.05, 0.13, 0.26][i] * prof) % ladrilho) - (iy + prof) * f * 0.5).toFixed(1)}px, 0)`;
         });
         if (y < alturaTela * 1.2) {
-          voltas.forEach((v, i) => v.setAttribute('transform', `translate(${VOLTAS[i][0]} ${VOLTAS[i][1] + y * [0.1, -0.05, 0.17, 0.05][i] * prof})`));
-          tituloCapa.style.transform = `translate3d(0, ${y * 0.22 * prof}px, 0)`;
+          voltas.forEach((v, i) => v.setAttribute('transform', `translate(${VOLTAS[i][0] + ix * [12, -9, 20, 7][i]} ${VOLTAS[i][1] + y * [0.1, -0.05, 0.17, 0.05][i] * prof + iy * [8, -6, 14, 5][i]})`));
+          tituloCapa.style.transform = `translate3d(${(ix * 14).toFixed(1)}px, ${(y * 0.22 * prof + iy * 9).toFixed(1)}px, 0)`;
         }
         const volta = alturaTela * 1.5;
         frente.forEach((el, i) => {
           const pos = (((FRENTE[i][1] / 100) * alturaTela - y * (1 + FRENTE[i][3] * prof)) % volta + volta) % volta;
-          el.style.transform = `translate3d(0, ${pos - alturaTela * 0.25}px, 0) rotate(${(y * 0.03 * (i % 2 ? 1 : -1)) % 360}deg)`;
+          el.style.transform = `translate3d(${(ix * 60 * FRENTE[i][3]).toFixed(1)}px, ${pos - alturaTela * 0.25 + iy * 40 * FRENTE[i][3]}px, 0) rotate(${(y * 0.03 * (i % 2 ? 1 : -1)) % 360}deg)`;
         });
         for (const c of cartoes) {
           const pos = (c.meio - y) / alturaTela - 0.5;
-          if (Math.abs(pos) < 1.2) c.el.style.transform = `perspective(1000px) rotateX(${(-pos * 9 * prof).toFixed(2)}deg)`;
+          if (Math.abs(pos) < 1.2) c.el.style.transform = `perspective(1000px) rotateX(${(-pos * 9 * prof - iy * 5).toFixed(2)}deg) rotateY(${(ix * 9).toFixed(2)}deg)`;
         }
       }
 
@@ -258,10 +270,10 @@ export default function Linha({ dados }: { dados: DadosPagina }) {
         for (const c of fundo.camadas()) {
           const s = pendulos[c.indice];
           const pos = s ? Math.max(-1.3, Math.min(1.3, (s.topo + s.altura / 2 - meio) / alturaTela)) : 0;
-          c.el.style.transform = `translate3d(0, ${(pos * 9 * prof).toFixed(2)}vh, 0) scale(${1 + Math.abs(pos) * 0.06 * prof})`;
+          c.el.style.transform = `translate3d(${(-ix * 34).toFixed(1)}px, calc(${(pos * 9 * prof).toFixed(2)}vh - ${(iy * 24).toFixed(1)}px), 0) scale(${1 + Math.abs(pos) * 0.06 * prof})`;
         }
       }
-      sol.style.transform = `translate3d(-50%, ${(1 - Math.max(0, (p - 0.78) / 0.22)) * 70}vh, 0)`;
+      sol.style.transform = `translate3d(calc(-50% - ${(ix * 22).toFixed(1)}px), ${(1 - Math.max(0, (p - 0.78) / 0.22)) * 70}vh, 0)`;
       const agoraClaro = p > 0.805;
       if (agoraClaro !== claro) {
         claro = agoraClaro;
@@ -324,16 +336,16 @@ export default function Linha({ dados }: { dados: DadosPagina }) {
         s.ang += s.vel;
         if (Math.abs(s.vel) > 0.004 || Math.abs(s.base - s.ang) > 0.02) mexeu = true;
         const pos = (s.topo + s.altura / 2 - y) / alturaTela - 0.5;
-        const tomba = prof ? `perspective(900px) rotateX(${(-pos * 13 * prof).toFixed(2)}deg) ` : '';
+        const tomba = prof ? `perspective(900px) rotateX(${(-pos * 13 * prof - iy * 11).toFixed(2)}deg) rotateY(${(ix * 17).toFixed(2)}deg) ` : '';
         s.papel.style.transform = `${tomba}rotate(${s.ang.toFixed(3)}deg)`;
         // A foto desliza dentro da moldura, como numa janela.
-        if (s.img && prof) s.img.style.transform = `translate3d(0, ${(Math.max(-1, Math.min(1, pos)) * -8 * prof).toFixed(2)}%, 0) scale(${1 + 0.17 * prof})`;
+        if (s.img && prof) s.img.style.transform = `translate3d(${(-ix * 6).toFixed(2)}%, ${(Math.max(-1, Math.min(1, pos)) * -8 * prof).toFixed(2)}%, 0) scale(${1 + 0.17 * prof})`;
       }
 
       // Textos: as palavras acendem conforme ela rola.
       for (const t of textos) {
         const pos = (t.topo + t.altura / 2 - y) / alturaTela - 0.5;
-        if (prof && Math.abs(pos) < 1.2) t.partes.forEach((el, i) => (el.style.transform = `translate3d(0, ${(pos * (38 + i * 10) * prof).toFixed(1)}px, 0)`));
+        if (prof && Math.abs(pos) < 1.2) t.partes.forEach((el, i) => (el.style.transform = `translate3d(${(ix * (9 + i * 5)).toFixed(1)}px, ${(pos * (38 + i * 10) * prof).toFixed(1)}px, 0)`));
         const n = parado || fracao >= 0.995
           ? t.palavras.length
           : Math.ceil(t.palavras.length * Math.min(1, Math.max(0, (y + alturaTela * 0.84 - t.topo) / (t.altura + alturaTela * 0.22))));
@@ -359,6 +371,15 @@ export default function Linha({ dados }: { dados: DadosPagina }) {
       if (!quadro && vivo) quadro = requestAnimationFrame(desenhar);
     }
 
+    const soltarSensor =
+      prof && dados.fundo.sensor
+        ? ouvirSensor((x, y) => {
+            alvoInc.x = x;
+            alvoInc.y = y;
+            acordar();
+          })
+        : null;
+
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(r);
@@ -369,6 +390,7 @@ export default function Linha({ dados }: { dados: DadosPagina }) {
       vivo = false;
       cancelAnimationFrame(quadro);
       fundo?.fim();
+      soltarSensor?.();
       ro.disconnect();
       window.removeEventListener('scroll', acordar);
       window.removeEventListener('resize', medir);

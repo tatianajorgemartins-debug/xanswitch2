@@ -366,7 +366,7 @@
   position: absolute;
   top: 0;
   right: -30px;
-  bottom: -430px;
+  bottom: -480px;
   left: -30px;
   will-change: transform;
 }
@@ -1044,11 +1044,20 @@
 @keyframes nos-aparece {
   from { background: rgba(24, 7, 44, 0); }
 }
+.nos-inclina-foto {
+  max-width: 100%;
+  margin: auto;
+  transform: perspective(1000px) rotateX(calc(var(--iy, 0) * -10deg)) rotateY(calc(var(--ix, 0) * 14deg));
+  transition: transform 0.18s ease-out;
+}
+.nos-ampliada .nos-fundo-camada {
+  transform: translate(calc(var(--ix, 0) * -34px), calc(var(--iy, 0) * -24px));
+  transition: opacity 0.9s, transform 0.18s ease-out;
+}
 .nos-grande {
   width: -moz-fit-content;
   width: fit-content;
   max-width: 100%;
-  margin: auto;
   padding: 14px 14px 0;
   border-radius: 4px;
   background: var(--papel);
