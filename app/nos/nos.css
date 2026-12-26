@@ -565,6 +565,13 @@
   font-size: 27px;
   line-height: 1.2;
 }
+.nos-capa .nos-aviso {
+  margin-top: 14px;
+  color: #e6d5f8;
+  font-family: var(--f-texto), system-ui, sans-serif;
+  font-size: 17px;
+  animation: nos-sobe 0.8s 2.6s both;
+}
 @keyframes nos-traca {
   to { stroke-dashoffset: 0; }
 }

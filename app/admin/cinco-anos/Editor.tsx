@@ -314,6 +314,7 @@ export default function Editor({ inicial, minisIniciais, musicaInicial }: { inic
           <Campo rotulo="Seu nome" valor={d.deQuem} max={40} aoMudar={(deQuem) => mudar((a) => ({ ...a, deQuem }))} />
         </div>
         <Campo rotulo="Título" valor={d.titulo} max={90} aoMudar={(titulo) => mudar((a) => ({ ...a, titulo }))} />
+        <Campo rotulo="Recadinho embaixo do título" valor={d.aviso} max={80} aoMudar={(aviso) => mudar((a) => ({ ...a, aviso }))} ajuda="Em branco, não aparece." />
       </section>
 
       <AjusteMusica musica={d.musica} urlInicial={musicaInicial} mudar={(musica) => mudar((a) => ({ ...a, musica }))} />

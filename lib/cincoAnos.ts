@@ -37,6 +37,7 @@ export type CincoAnos = {
   paraQuem: string;
   deQuem: string;
   titulo: string;
+  aviso: string;
   senha: string;
   dica: string;
   fundo: Fundo;
@@ -47,7 +48,10 @@ export type CincoAnos = {
 
 // O que vai pro navegador dela, só depois da senha: sem a senha e com os
 // endereços temporários das fotos no lugar dos caminhos.
-export type DadosPagina = Pick<CincoAnos, 'paraQuem' | 'deQuem' | 'titulo' | 'fundo' | 'musica' | 'blocos' | 'carta'>;
+export type DadosPagina = Pick<CincoAnos, 'paraQuem' | 'deQuem' | 'titulo' | 'aviso' | 'fundo' | 'musica' | 'blocos' | 'carta'>;
+
+// Recadinho embaixo do título da capa. Em branco, não aparece.
+export const AVISO_PADRAO = 'clica nas fotos tá?';
 
 export const LIMITE_BLOCOS = 200;
 export const BUCKET_FOTOS = 'nos-fotos';
@@ -136,6 +140,7 @@ export function limparCincoAnos(v: unknown, codigo: string): CincoAnos {
     paraQuem: txt(c.paraQuem, 40),
     deQuem: txt(c.deQuem, 40),
     titulo: txt(c.titulo, 90),
+    aviso: typeof c.aviso === 'string' ? txt(c.aviso, 80) : AVISO_PADRAO,
     senha: txt(c.senha, 60),
     dica: txt(c.dica, 160),
     fundo: limparFundo(c.fundo),

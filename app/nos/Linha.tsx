@@ -428,6 +428,7 @@ export default function Linha({ dados }: { dados: DadosPagina }) {
           <div className="nos-capa-desliza">
             <h1>{dados.titulo.trim() || 'Cinco anos de nós dois'}</h1>
             {nomes && <p>{nomes}</p>}
+            {dados.aviso.trim() && <p className="nos-aviso">{dados.aviso}</p>}
           </div>
         </div>
       </header>

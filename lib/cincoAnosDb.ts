@@ -139,6 +139,7 @@ export async function montarPagina(c: CincoAnos): Promise<DadosPagina> {
     paraQuem: c.paraQuem,
     deQuem: c.deQuem,
     titulo: c.titulo,
+    aviso: c.aviso,
     fundo: c.fundo,
     musica: c.musica && musica ? { ...c.musica, path: musica } : null,
     carta: c.carta,
