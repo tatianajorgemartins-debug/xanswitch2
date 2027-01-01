@@ -254,7 +254,7 @@ export async function createGameAction(
   });
 
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   revalidateTag('games', { expire: 0 });
   return { error: null };
 }
@@ -365,7 +365,7 @@ export async function updateGameAction(
   });
 
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   revalidateTag('games', { expire: 0 });
   return { error: null };
 }
@@ -374,7 +374,7 @@ export async function archiveGameAction(id: number, archived: boolean): Promise<
   await requireAuth();
   await setArchived(id, archived);
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   revalidateTag('games', { expire: 0 });
 }
 
@@ -392,7 +392,7 @@ export async function deleteGameAction(id: number): Promise<void> {
   }
   await deleteGame(id);
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   revalidateTag('games', { expire: 0 });
 }
 
@@ -400,7 +400,7 @@ export async function approveReviewAction(id: number): Promise<void> {
   await requireAuth();
   await setReviewApproved(id, true);
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   revalidateTag('reviews', { expire: 0 });
 }
 
@@ -408,7 +408,7 @@ export async function deleteReviewAction(id: number): Promise<void> {
   await requireAuth();
   await deleteReview(id);
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   revalidateTag('reviews', { expire: 0 });
 }
 
@@ -416,7 +416,7 @@ export async function setReviewFeaturedAction(id: number, featured: boolean): Pr
   await requireAuth();
   await setReviewFeatured(id, featured);
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   revalidateTag('reviews', { expire: 0 });
 }
 
@@ -610,7 +610,7 @@ export async function updateLoyaltyDiscountAmountAction(amount: number): Promise
   await setSiteSetting(LOYALTY_DISCOUNT_AMOUNT_KEY, amount.toFixed(2));
   await updateAvailableDiscountCreditsAmount(amount);
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 
@@ -668,7 +668,7 @@ export async function updateFeaturedFranchiseAction(
   await setSiteSetting(FEATURED_FRANCHISE_KEY, franchise.trim() || null);
   await setSiteSetting(FEATURED_FRANCHISE_LABEL_KEY, label.trim() || null);
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 
@@ -695,7 +695,7 @@ export async function updateReviewsBannerAction(formData: FormData): Promise<{ e
   }
 
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 
@@ -707,7 +707,7 @@ export async function removeReviewsBannerAction(): Promise<void> {
     await deleteImageByUrl(previousUrl).catch(() => {});
   }
   revalidatePath('/admin');
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
 }
 
 // --- Links exclusivos (ver db/migration-private-offers.sql) ---

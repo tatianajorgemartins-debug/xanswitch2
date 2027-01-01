@@ -1,3 +1,4 @@
+import { contarVisitasNovas } from '@/lib/visitas';
 import { redirect } from 'next/navigation';
 import {
   getAllGames,
@@ -53,7 +54,7 @@ export default async function AdminPage() {
   }
 
   const games = await getAllGames();
-  const visitCount = await getVisitCount();
+  const visitCount = (await getVisitCount()) + (await contarVisitasNovas().catch(() => 0));
   const reviews = await getAllReviews();
   // Todas as vendas (o controle de vendas filtra e soma tudo no navegador).
   const orders = await getAllOrders();

@@ -137,7 +137,7 @@ export async function runAutoPricing(
   await setSiteSetting(AUTO_PRICE_LAST_RUN_KEY, JSON.stringify(run));
 
   if (items.some((i) => i.status === 'raised')) {
-    revalidatePath('/');
+    revalidatePath('/', 'layout');
     revalidatePath('/admin');
     revalidateTag('games', { expire: 0 });
   }

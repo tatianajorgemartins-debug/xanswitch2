@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server';
 import { COOKIE_NAME } from './lib/auth';
-import { incrementVisitCount } from './lib/db';
+import { registrarVisita } from './lib/visitas';
 
 const VISITOR_COOKIE = 'xan_visitor_seen';
 
@@ -49,7 +49,7 @@ function handleVisitCounting(request: NextRequest, event: NextFetchEvent) {
       httpOnly: true,
       sameSite: 'lax'
     });
-    event.waitUntil(incrementVisitCount());
+    event.waitUntil(registrarVisita().catch((err) => console.error('[visitas]', err)));
   }
 
   return response;

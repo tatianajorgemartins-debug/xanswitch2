@@ -10,7 +10,8 @@ import FeedClient from './FeedClient';
 // página Testes (Silhueta do Dia, Zelda Tour, quizzes). Os posts são
 // carregados pelo navegador (jogosActions.ts), pra já virem com as
 // curtidas de quem está logado. Moderação: admin > Jogos interativos.
-export const revalidate = 300;
+// 24 h: salvar no admin atualiza na hora (ver app/page.tsx sobre o custo do banco).
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: 'Feed dos jogadores — XAN Switch',

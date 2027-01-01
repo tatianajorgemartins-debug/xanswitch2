@@ -14,7 +14,16 @@ const DESTAQUE_MS = 9000;
 
 // Pergunta o estado a cada `intervalo` ms. `diferenca` = relógio do servidor
 // menos o do aparelho (pra animação andar igual em todo lugar).
-export function useEstadoSorteio(buscar: () => Promise<EstadoPublico | null>, inicial: EstadoPublico | null, intervalo = 2000) {
+// Cada pergunta acorda o banco (o Neon cobra por hora ligado), então:
+//  - sorteio encerrado: para de perguntar;
+//  - aba escondida há mais de `folga` ms: pausa, e volta na hora em que a
+//    pessoa abre a aba de novo.
+export function useEstadoSorteio(
+  buscar: () => Promise<EstadoPublico | null>,
+  inicial: EstadoPublico | null,
+  intervalo = 2000,
+  folga = 0
+) {
   const [estado, setEstado] = useState<EstadoPublico | null>(inicial);
   const [diferenca, setDiferenca] = useState(inicial ? inicial.agora - Date.now() : 0);
   const [falhou, setFalhou] = useState(false);
@@ -23,7 +32,14 @@ export function useEstadoSorteio(buscar: () => Promise<EstadoPublico | null>, in
   useEffect(() => {
     let vivo = true;
     let timer = 0;
+    let parado = false; // pausado por estar escondido
+    let encerrado = false;
+    let escondidaDesde = document.hidden ? Date.now() : 0;
     const rodar = async () => {
+      if (escondidaDesde && Date.now() - escondidaDesde >= folga) {
+        parado = true;
+        return;
+      }
       try {
         const e = await buscarRef.current();
         if (!vivo) return;
@@ -31,18 +47,28 @@ export function useEstadoSorteio(buscar: () => Promise<EstadoPublico | null>, in
           setEstado(e);
           setDiferenca(e.agora - Date.now());
           setFalhou(false);
+          encerrado = e.sorteio.status === 'finalizado';
         }
       } catch {
         if (vivo) setFalhou(true);
       }
-      if (vivo) timer = window.setTimeout(rodar, document.hidden ? intervalo * 3 : intervalo);
+      if (vivo && !encerrado) timer = window.setTimeout(rodar, document.hidden ? intervalo * 3 : intervalo);
     };
+    const aoMudarAba = () => {
+      escondidaDesde = document.hidden ? Date.now() : 0;
+      if (!document.hidden && parado) {
+        parado = false;
+        rodar();
+      }
+    };
+    document.addEventListener('visibilitychange', aoMudarAba);
     rodar();
     return () => {
       vivo = false;
       window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', aoMudarAba);
     };
-  }, [intervalo]);
+  }, [intervalo, folga]);
   return { estado, diferenca, falhou };
 }
 

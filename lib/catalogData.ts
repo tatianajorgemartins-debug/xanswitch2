@@ -23,8 +23,8 @@ import { buildWhatsAppContactLink, formatPriceBR } from './whatsapp';
 import { gamePrice } from './gamePrice';
 import { FEATURED_PROMO_VALUE, featuredDefaultLabel } from './featuredFranchise';
 import { getWishlistCounts } from './supabaseAdmin';
-import { runningPromoBanner, PROMO_BANNER_KEY, type ActivePromoBanner } from './promoBanner';
-import { getPromoEventGames } from './db';
+import { parsePromoBanner, runningPromoBanner, PROMO_BANNER_KEY, type ActivePromoBanner } from './promoBanner';
+import { getNextPromoChange, getPromoEventGames } from './db';
 import { jogoOcarinaPublicado } from './ocarinaDb';
 import type { ActivePromoStrip } from './promoEvents';
 import type { Item, ReviewItem } from '@/app/CatalogClient';
@@ -72,7 +72,7 @@ export function toItem(g: Game): Item {
 // Banner promocional valendo agora, já com os jogos da promoção que o
 // clique mostra (ver lib/promoBanner.ts).
 async function loadPromoBanner(): Promise<ActivePromoBanner | null> {
-  const b = runningPromoBanner(await getSiteSetting(PROMO_BANNER_KEY).catch(() => null));
+  const b = runningPromoBanner(await getSiteSetting(PROMO_BANNER_KEY));
   if (!b) return null;
   const eventGames =
     b.action === 'event' && b.eventId !== null ? await getPromoEventGames(b.eventId).catch(() => null) : null;
@@ -84,6 +84,18 @@ async function loadPromoBanner(): Promise<ActivePromoBanner | null> {
     action: b.action === 'event' && !eventGames?.ids.length ? 'sale' : b.action,
     eventGames: eventGames?.ids.length ? eventGames : null
   };
+}
+
+// Quando a loja muda sozinha de novo: começo ou fim de uma promoção ou do
+// banner (ISO), o que vier antes. Passou dessa hora, a página guardada está
+// velha — o navegador percebe e pede a atualização (CatalogClient.tsx).
+async function loadProximaMudanca(): Promise<string | null> {
+  const agora = Date.now();
+  const banner = parsePromoBanner(await getSiteSetting(PROMO_BANNER_KEY));
+  const datas = [await getNextPromoChange(), ...(banner?.enabled ? [banner.startsAt, banner.endsAt] : [])]
+    .map((d) => (d ? new Date(d).getTime() : NaN))
+    .filter((t) => t > agora);
+  return datas.length ? new Date(Math.min(...datas)).toISOString() : null;
 }
 
 // Faixa do topo: o evento valendo agora com mais jogos em desconto. Sem
@@ -151,6 +163,8 @@ export type CatalogData = {
   // Zelda Tour aberto pro público (admin > Zelda Tour)? Muda o botão do
   // banner da página inicial entre "Jogar agora" e "em breve".
   zeldaTourAberto: boolean;
+  // Próximo começo/fim de promoção ou banner (ISO). Ver loadProximaMudanca.
+  proximaMudanca: string | null;
 };
 
 export const loadCatalogData = cache(async (): Promise<CatalogData> => {
@@ -202,6 +216,7 @@ export const loadCatalogData = cache(async (): Promise<CatalogData> => {
     featuredFranchise: featuredFranchiseShown,
     promoBanner,
     promoStrip: loadPromoStrip(games),
+    proximaMudanca: await loadProximaMudanca(),
     // fora do site oficial (computador de teste) o jogo sempre abre
     zeldaTourAberto: process.env.VERCEL_ENV !== 'production' || (await jogoOcarinaPublicado().catch(() => false))
   };

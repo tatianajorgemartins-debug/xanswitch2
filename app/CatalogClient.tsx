@@ -17,7 +17,7 @@ import {
   getAvatarUrl
 } from '@/lib/wishlist';
 import SiteHeader from './SiteHeader';
-import { getFreshPricesAction, type FreshPrice } from './catalogActions';
+import { atualizarLojaAction, getFreshPricesAction, type FreshPrice } from './catalogActions';
 import PromoSection from './PromoSection';
 import PromoStrip from './PromoStrip';
 import type { ActivePromoStrip } from '@/lib/promoEvents';
@@ -178,6 +178,7 @@ export default function CatalogClient({
   promoBanner = null,
   promoStrip = null,
   zeldaTourAberto = false,
+  proximaMudanca = null,
   initialGameId,
   initialFranchiseFilter,
   initialQualLink
@@ -209,6 +210,8 @@ export default function CatalogClient({
   promoStrip?: ActivePromoStrip | null;
   // Zelda Tour aberto pro público (banner da página inicial).
   zeldaTourAberto?: boolean;
+  // Próximo começo/fim de promoção ou banner (lib/catalogData.ts).
+  proximaMudanca?: string | null;
   // Só vem preenchido quando a página é acessada pelo link direto de um
   // jogo (app/jogo/[id]/page.tsx) — abre o modal de compra desse jogo
   // assim que a página carrega, sem precisar clicar em nada.
@@ -232,12 +235,41 @@ export default function CatalogClient({
   const lastPriceCheckRef = useRef(0);
   const pageLoadedAtRef = useRef(Date.now());
   const refreshPrices = useCallback((force = false) => {
-    if (!force && Date.now() - lastPriceCheckRef.current < 60_000) return;
+    // Página recém-aberta já traz o preço certo (salvar no admin refaz as
+    // páginas na hora): só consulta o banco depois de 10 minutos parada.
+    if (!force && Date.now() - Math.max(lastPriceCheckRef.current, pageLoadedAtRef.current) < 10 * 60_000) return;
     lastPriceCheckRef.current = Date.now();
     getFreshPricesAction()
       .then((list) => setFreshPrices(new Map(list.map((p) => [p.id, p]))))
       .catch(() => {});
   }, []);
+  // Promoção agendada começou ou acabou desde que a página foi guardada:
+  // pede a página nova e os preços certos (uma vez por mudança).
+  const mudancaVistaRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!proximaMudanca) return;
+    let timer = 0;
+    function conferir() {
+      window.clearTimeout(timer);
+      if (!proximaMudanca || mudancaVistaRef.current === proximaMudanca) return;
+      const falta = Date.parse(proximaMudanca) - Date.now();
+      // Ainda não chegou: marca a hora (setTimeout aceita até ~24 dias).
+      if (falta > 0) {
+        if (falta < 2 ** 31 - 2000) timer = window.setTimeout(conferir, falta + 1000);
+        return;
+      }
+      if (document.visibilityState !== 'visible') return;
+      mudancaVistaRef.current = proximaMudanca;
+      refreshPrices(true);
+      atualizarLojaAction(proximaMudanca).catch(() => {});
+    }
+    conferir();
+    document.addEventListener('visibilitychange', conferir);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', conferir);
+    };
+  }, [proximaMudanca, refreshPrices]);
   useEffect(() => {
     function onVisible() {
       // Voltou pra aba depois de 10+ minutos: confere os preços.
@@ -389,7 +421,7 @@ export default function CatalogClient({
   const [bulkPurchaseItems, setBulkPurchaseItems] = useState<Item[] | null>(null);
 
   // Abriu uma compra, a compra em lote ou o popup de conta (com a lista de
-  // desejos): confere os preços atuais (no máximo uma vez por minuto).
+  // desejos): confere os preços atuais, se a página está aberta há 10+ minutos.
   const purchaseOpen = selectedItem !== null || bulkPurchaseItems !== null || accountModalOpen;
   useEffect(() => {
     if (purchaseOpen) refreshPrices();

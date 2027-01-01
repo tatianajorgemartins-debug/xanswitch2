@@ -11,7 +11,8 @@ import { personagensDoJson } from './silhueta';
 // "Silhueta do Dia": adivinhe o personagem Nintendo pela silhueta. Um
 // desafio por dia em cada nível, igual pra todo mundo. Regras em
 // silhueta.ts; personagens em data/jogos/personagens.json.
-export const revalidate = 300;
+// 24 h: salvar no admin atualiza na hora (ver app/page.tsx sobre o custo do banco).
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: 'Silhueta do Dia — XAN Switch',

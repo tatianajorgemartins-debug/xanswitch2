@@ -6,7 +6,8 @@ import { loadCatalogData } from '@/lib/catalogData';
 // Link direto do quiz "Qual Link é você?" (bom pra bio do Instagram): o
 // catálogo de sempre por trás, com o quiz já aberto por cima — assim o
 // login (pro card) e o "Ver jogos de Zelda" funcionam igual à página inicial.
-export const revalidate = 300;
+// 24 h: salvar no admin atualiza na hora (ver app/page.tsx sobre o custo do banco).
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: 'Qual Link é você? — Quiz Zelda · XAN Switch',

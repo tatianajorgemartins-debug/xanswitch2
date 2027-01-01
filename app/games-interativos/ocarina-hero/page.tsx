@@ -4,13 +4,15 @@ import { redirect } from 'next/navigation';
 import SiteShell from '@/app/SiteShell';
 import { buildWhatsAppContactLink } from '@/lib/whatsapp';
 import { dificuldadesDaMusica, getPublishedOcarinaSongs, jogoOcarinaPublicado } from '@/lib/ocarinaDb';
+import { semTabela } from '@/lib/db';
 import JogoCabecalho from '../JogoCabecalho';
 import OcarinaClient from './OcarinaClient';
 import { validarChart, type Chart } from './ocarina';
 
 // "Zelda Tour": jogo de ritmo. As músicas são as publicadas no admin (aba
 // "Zelda Tour", tabela ocarina_songs).
-export const revalidate = 60;
+// 24 h: salvar no admin atualiza na hora (ver app/page.tsx sobre o custo do banco).
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: 'Zelda Tour — XAN Switch',
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 async function musicasDoAdmin(): Promise<Chart[]> {
-  const rows = await getPublishedOcarinaSongs().catch(() => []);
+  const rows = await getPublishedOcarinaSongs().catch((err) => semTabela(err, []));
   return rows
     .map((m) => {
       const { notas, liberadas } = dificuldadesDaMusica(m);

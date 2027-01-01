@@ -15,6 +15,15 @@ import CatalogClient from '@/app/CatalogClient';
 // Se o link apontar pra um jogo que não existe mais (foi excluído ou
 // arquivado), cai na página de "não encontrado" do Next em vez de quebrar.
 
+// Guardada pronta por até 24 h (o admin atualiza na hora ao salvar). Sem
+// isto, cada visita — inclusive de robô — consultava o banco e o mantinha
+// ligado (o Neon cobra por hora ligado). A lista vazia = cada página é
+// gerada na primeira visita e depois reaproveitada.
+export const revalidate = 86400;
+export function generateStaticParams() {
+  return [];
+}
+
 async function findGame(id: string) {
   const data = await loadCatalogData();
   const gameId = Number(id);

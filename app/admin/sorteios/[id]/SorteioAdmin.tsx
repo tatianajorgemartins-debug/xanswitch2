@@ -115,12 +115,21 @@ export default function SorteioAdmin({ inicial, estadoTelao = null }: { inicial:
     if (d) setDados(d);
   }, [id]);
 
-  // Itens e participantes atualizam sozinhos.
+  // Itens e participantes atualizam sozinhos — menos com a aba escondida ou
+  // o sorteio encerrado (cada pergunta mantém o banco ligado, e ele é pago por hora).
+  const encerrado = dados.sorteio.status === 'finalizado';
   useEffect(() => {
-    if (aba !== 'itens') return;
-    const t = window.setInterval(recarregar, 4000);
-    return () => window.clearInterval(t);
-  }, [aba, recarregar]);
+    if (aba !== 'itens' || encerrado) return;
+    const atualizar = () => {
+      if (!document.hidden) recarregar();
+    };
+    const t = window.setInterval(atualizar, 4000);
+    document.addEventListener('visibilitychange', atualizar);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', atualizar);
+    };
+  }, [aba, encerrado, recarregar]);
 
   // O aviso some sozinho.
   useEffect(() => {
@@ -1004,6 +1013,10 @@ function sorteioDeEnsaio(premioId: number, agoraServidor: number): SorteioPublic
   };
 }
 
+// O telão pode ficar atrás de outra janela durante a live (OBS): só pausa
+// depois de 30 minutos escondido.
+const FOLGA_TELAO = 30 * 60_000;
+
 function Telao({
   id,
   pedidoEnsaio,
@@ -1015,7 +1028,7 @@ function Telao({
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const buscar = useCallback(() => estadoTelaoAction(id), [id]);
-  const { estado, diferenca } = useEstadoSorteio(buscar, inicial, 1500);
+  const { estado, diferenca } = useEstadoSorteio(buscar, inicial, 1500, FOLGA_TELAO);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [sorteando, setSorteando] = useState(false);
   const [escolhido, setEscolhido] = useState<string>('');

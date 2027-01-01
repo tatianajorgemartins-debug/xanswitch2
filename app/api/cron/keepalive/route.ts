@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { pingKeepAlive } from '@/lib/supabaseAdmin';
+import { addVisits } from '@/lib/db';
+import { recolherVisitas } from '@/lib/visitas';
 import { isMercadoPagoEnabled } from '@/lib/mercadoPago';
 import { reconcilePendingMercadoPagoPayments } from '@/lib/mercadoPagoOrders';
 
@@ -24,6 +26,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // (ver reconcilePendingMercadoPagoPayments). Não derruba o keepalive.
   if (isMercadoPagoEnabled()) {
     await reconcilePendingMercadoPagoPayments().catch((err) => console.error('[cron] Conferência de Pix falhou:', err));
+  }
+
+  // Soma no total (Neon) as visitas guardadas no Supabase. O -1 é o ping de
+  // ontem, que fica na mesma tabela. Ver lib/visitas.ts.
+  try {
+    const visitas = (await recolherVisitas()) - 1;
+    if (visitas > 0) await addVisits(visitas);
+  } catch (err) {
+    console.error('[cron] Soma das visitas falhou:', err);
   }
 
   try {

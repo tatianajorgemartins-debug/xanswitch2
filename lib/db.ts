@@ -121,6 +121,26 @@ export async function getPromoEventGames(eventId: number): Promise<{ label: stri
   return row ? { label: row.tag_text, ids: row.game_ids.map(Number) } : null;
 }
 
+// Só "tabela não existe" (42P01) vira vazio. Outra falha sobe: a página
+// guardada anterior continua no ar, em vez de guardar uma sem a promoção.
+export function semTabela<T>(err: unknown, vazio: T): T {
+  if ((err as { code?: string })?.code === '42P01') return vazio;
+  throw err;
+}
+
+// Próximo começo ou fim de promoção (ISO), pra página guardada em cache
+// saber quando ficou velha. null = nada agendado (ou tabela ainda não criada).
+export async function getNextPromoChange(): Promise<string | null> {
+  const rows = await getSql()`
+    SELECT min(t) AS t FROM (
+      SELECT starts_at AS t FROM promo_events WHERE enabled
+      UNION ALL SELECT ends_at FROM promo_events WHERE enabled
+    ) x WHERE t > now()
+  `.catch((err) => semTabela(err, [] as Record<string, unknown>[]));
+  const t = rows[0]?.t as Date | string | null | undefined;
+  return t ? new Date(t).toISOString() : null;
+}
+
 async function getRunningPromoEvents(): Promise<PromoEventRow[]> {
   const rows = await getSql()`
     SELECT e.*, COALESCE(array_agg(g.game_id) FILTER (WHERE g.game_id IS NOT NULL), '{}') AS game_ids
@@ -138,7 +158,7 @@ async function getRunningPromoEvents(): Promise<PromoEventRow[]> {
 // db/migration-eventos-promocao.sql a consulta falha — aí fica tudo como
 // antes, sem evento.
 async function attachPromoEvents(games: Game[]): Promise<Game[]> {
-  const events = await getRunningPromoEvents().catch(() => [] as PromoEventRow[]);
+  const events = await getRunningPromoEvents().catch((err) => semTabela(err, [] as PromoEventRow[]));
   if (events.length === 0) return games;
   return games.map((g) => {
     const base = gamePrice({ ...g, promo_event: null }).price;
@@ -309,17 +329,19 @@ export async function deleteGame(id: number): Promise<void> {
   await getSql()`DELETE FROM games WHERE id = ${id}`;
 }
 
+// Total já somado. As visitas de hoje ficam no Supabase até a rotina diária
+// (lib/visitas.ts) trazer pra cá.
 export async function getVisitCount(): Promise<number> {
   const rows = await getSql()`SELECT value FROM site_settings WHERE key = 'visit_count'`;
   return rows[0]?.value ? parseInt(rows[0].value as string, 10) : 0;
 }
 
-// Atomic increment (avoids losing counts if two visitors land at the same
-// instant) — the whole read-modify-write happens inside Postgres.
-export async function incrementVisitCount(): Promise<void> {
+// Soma várias visitas de uma vez (rotina diária, lib/visitas.ts) — nunca a
+// cada visita: isso mantinha o Neon ligado o dia todo.
+export async function addVisits(n: number): Promise<void> {
   await getSql()`
-    INSERT INTO site_settings (key, value) VALUES ('visit_count', '1')
-    ON CONFLICT (key) DO UPDATE SET value = (COALESCE(site_settings.value, '0')::int + 1)::text
+    INSERT INTO site_settings (key, value) VALUES ('visit_count', ${String(n)})
+    ON CONFLICT (key) DO UPDATE SET value = (COALESCE(site_settings.value, '0')::int + ${n}::int)::text
   `;
 }
 

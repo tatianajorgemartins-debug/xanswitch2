@@ -8,7 +8,8 @@ import TestesClient from './TestesClient';
 // Página "Testes": a área de jogos interativos da loja (quizzes e o que
 // mais vier). Fica na aba "Testes" do cabeçalho, onde antes ficavam os
 // produtos físicos. Os jogos da lista estão em games.ts.
-export const revalidate = 300;
+// 24 h: salvar no admin atualiza na hora (ver app/page.tsx sobre o custo do banco).
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: 'GAMES — XAN Switch',

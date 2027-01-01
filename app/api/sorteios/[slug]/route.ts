@@ -17,7 +17,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       return Response.json(await montarEstadoPublico(sorteio), { headers: { 'Cache-Control': 'private, no-store' } });
     }
     return Response.json(await montarEstadoPublico(sorteio), {
-      headers: { 'Cache-Control': 'public, s-maxage=1, stale-while-revalidate=1' }
+      // Encerrado não muda mais: 1 hora guardado, pra aba esquecida aberta
+      // não manter o banco ligado.
+      headers: {
+        'Cache-Control':
+          sorteio.status === 'finalizado' ? 'public, s-maxage=3600' : 'public, s-maxage=1, stale-while-revalidate=1'
+      }
     });
   } catch (err) {
     console.error('[sorteio] estado:', err);
